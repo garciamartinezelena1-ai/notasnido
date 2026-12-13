@@ -77,7 +77,7 @@
     async function loadAll() {
       const all = {}; let from = 0;
       for (; ;) {
-        const { data, error } = await sb.from('items').select('col,id,data').eq('user_id', uid).range(from, from + 999);
+        const { data, error } = await sb.from('nido_items').select('col,id,data').eq('user_id', uid).range(from, from + 999);
         if (error) throw error;
         for (const r of data) (all[r.col] = all[r.col] || {})[r.id] = r.data;
         if (data.length < 1000) break; from += 1000;
@@ -89,7 +89,7 @@
       try { await loadAll(); }
       catch (e) { setTimeout(start, navigator.onLine ? 5000 : 15000); return; }
       sb.channel('items-' + uid)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'user_id=eq.' + uid }, p => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'nido_items', filter: 'user_id=eq.' + uid }, p => {
           const r = p.eventType === 'DELETE' ? p.old : p.new; if (!r || !r.col) return;
           setRow(r.col, r.id, p.eventType === 'DELETE' ? null : r.data);
         })
@@ -100,8 +100,8 @@
 
     const ref = (col, id) => ({
       id,
-      async set(b) { const { error } = await sb.from('items').upsert({ user_id: uid, col, id, data: b, updated_at: new Date().toISOString() }, { onConflict: 'user_id,col,id' }); if (error) fail(error); setRow(col, id, b); },
-      async delete() { const { error } = await sb.from('items').delete().match({ user_id: uid, col, id }); if (error) fail(error); setRow(col, id, null); },
+      async set(b) { const { error } = await sb.from('nido_items').upsert({ user_id: uid, col, id, data: b, updated_at: new Date().toISOString() }, { onConflict: 'user_id,col,id' }); if (error) fail(error); setRow(col, id, b); },
+      async delete() { const { error } = await sb.from('nido_items').delete().match({ user_id: uid, col, id }); if (error) fail(error); setRow(col, id, null); },
       onSnapshot(fn) { (subs[col] = subs[col] || new Set()).add(fn); setTimeout(() => emit(col), 0); return () => subs[col].delete(fn); },
       collection: c => coll(c)
     });
@@ -117,7 +117,7 @@
   async function signBatch() {
     const ids = [...pending]; pending = new Set(); if (!ids.length) return;
     try {
-      const { data } = await sb.storage.from('photos').createSignedUrls(ids, 60 * 60 * 24 * 7);
+      const { data } = await sb.storage.from('nido-photos').createSignedUrls(ids, 60 * 60 * 24 * 7);
       (data || []).forEach(d => { if (d.signedUrl) signed[d.path] = d.signedUrl; });
     } catch { }
     hydrate();
@@ -128,7 +128,7 @@
       const src = img.getAttribute('src') || '';
       let id = null;
       if (src.startsWith(PIX + '#')) id = decodeURIComponent(src.slice(PIX.length + 1));
-      else { const m = src.match(/\/object\/sign\/photos\/([^?]+)/); if (m) id = decodeURIComponent(m[1]); }
+      else { const m = src.match(/\/object\/sign\/nido-photos\/([^?]+)/); if (m) id = decodeURIComponent(m[1]); }
       if (!id) return;
       if (signed[id]) { if (src !== signed[id]) img.setAttribute('src', signed[id]); } else want(id);
     });
@@ -141,11 +141,11 @@
       async upload(blob) {
         const ext = (blob.type || '').includes('png') ? 'png' : (blob.type || '').includes('webp') ? 'webp' : 'jpg';
         const path = `${uid}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+        const { error } = await sb.storage.from('nido-photos').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
         if (error) { const e = new Error(error.message); e.code = /size|quota/i.test(error.message) ? 'quota_exceeded' : 'unavailable'; throw e; }
         return { id: path, url: '', sizeBytes: blob.size, contentType: blob.type };
       },
-      async delete(id) { if (String(id).startsWith(uid + '/')) await sb.storage.from('photos').remove([id]); }
+      async delete(id) { if (String(id).startsWith(uid + '/')) await sb.storage.from('nido-photos').remove([id]); }
     };
   }
   const downloads = {
@@ -159,34 +159,34 @@
   /* ---------- notas compartidas ---------- */
   function makeShare(uid) {
     let people = {};
-    const loadPeople = async () => { try { const { data } = await sb.rpc('share_people'); (data || []).forEach(p => people[p.id] = p); } catch { } return people; };
+    const loadPeople = async () => { try { const { data } = await sb.rpc('nido_share_people'); (data || []).forEach(p => people[p.id] = p); } catch { } return people; };
     const api = {
       people: () => people,
       async forNote(noteId) {
-        const { data, error } = await sb.from('note_shares').select('recipient_id,created_at,seen_at').eq('owner_id', uid).eq('note_id', noteId);
+        const { data, error } = await sb.from('nido_note_shares').select('recipient_id,created_at,seen_at').eq('owner_id', uid).eq('note_id', noteId);
         if (error) throw error; await loadPeople(); return data || [];
       },
       async add(noteId, email) {
-        const { data, error } = await sb.rpc('find_profile', { p_email: email });
+        const { data, error } = await sb.rpc('nido_find_profile', { p_email: email });
         if (error) throw new Error('No se pudo buscar.');
         const p = (data || [])[0]; if (!p) throw new Error('No hay ninguna cuenta de NIDO con ese email. Pídele que se registre primero.');
-        const r = await sb.from('note_shares').upsert({ owner_id: uid, note_id: noteId, recipient_id: p.id }, { onConflict: 'owner_id,note_id,recipient_id' });
+        const r = await sb.from('nido_note_shares').upsert({ owner_id: uid, note_id: noteId, recipient_id: p.id }, { onConflict: 'owner_id,note_id,recipient_id' });
         if (r.error) throw new Error('No se pudo compartir. Comprueba que la nota se ha guardado.');
         people[p.id] = p; return p;
       },
-      async remove(noteId, recipientId) { await sb.from('note_shares').delete().match({ owner_id: uid, note_id: noteId, recipient_id: recipientId }); },
+      async remove(noteId, recipientId) { await sb.from('nido_note_shares').delete().match({ owner_id: uid, note_id: noteId, recipient_id: recipientId }); },
       async incoming() {
         const [{ data: sh }, { data: notes }] = await Promise.all([
-          sb.from('note_shares').select('owner_id,note_id,created_at,seen_at').eq('recipient_id', uid),
-          sb.from('items').select('user_id,id,data,updated_at').eq('col', 'notes').neq('user_id', uid)]);
+          sb.from('nido_note_shares').select('owner_id,note_id,created_at,seen_at').eq('recipient_id', uid),
+          sb.from('nido_items').select('user_id,id,data,updated_at').eq('col', 'notes').neq('user_id', uid)]);
         await loadPeople();
         const byKey = {}; (notes || []).forEach(n => byKey[n.user_id + '/' + n.id] = n);
         return (sh || []).map(s => { const n = byKey[s.owner_id + '/' + s.note_id]; return n && !n.data.deleted ? { ...n.data, id: s.note_id, owner: s.owner_id, from: (people[s.owner_id] || {}).name || 'Alguien', sharedAt: s.created_at, seen: !!s.seen_at } : null; }).filter(Boolean);
       },
-      async markSeen() { await sb.from('note_shares').update({ seen_at: new Date().toISOString() }).eq('recipient_id', uid).is('seen_at', null); },
-      async leave(owner, noteId) { await sb.from('note_shares').delete().match({ owner_id: owner, note_id: noteId, recipient_id: uid }); },
+      async markSeen() { await sb.from('nido_note_shares').update({ seen_at: new Date().toISOString() }).eq('recipient_id', uid).is('seen_at', null); },
+      async leave(owner, noteId) { await sb.from('nido_note_shares').delete().match({ owner_id: owner, note_id: noteId, recipient_id: uid }); },
       onIncoming(fn) {
-        sb.channel('shares-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'note_shares', filter: 'recipient_id=eq.' + uid }, () => fn()).subscribe();
+        sb.channel('shares-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'nido_note_shares', filter: 'recipient_id=eq.' + uid }, () => fn()).subscribe();
         document.addEventListener('visibilitychange', () => { if (!document.hidden) fn(); });
       }
     };

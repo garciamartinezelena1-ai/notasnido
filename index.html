@@ -352,7 +352,7 @@ function put(c,o,opt={}){o={...o,updatedAt:now()};if(!o.createdAt)o.createdAt=o.
 function patch(c,id,ch,opt){const o=S.data[c][id];if(!o)return;return put(c,{...o,...ch},opt)}
 function trash(c,id){return patch(c,id,{deleted:true,deletedAt:now()})}
 function untrash(c,id){return patch(c,id,{deleted:false,deletedAt:null})}
-function purge(c,id){const o=S.data[c][id];if(o&&S.assets&&!o.fromShop){const ids=[...(o.photos||[])];if(o.html)for(const m of o.html.matchAll(/(?:\/_blob\/|\/object\/sign\/photos\/|#)([^"'?#\s)]+\/[^"'?#\s)]+)/g))ids.push(decodeURIComponent(m[1]));ids.forEach(a=>S.assets.delete(a).catch(()=>{}))}delete S.data[c][id];enqueue({t:'del',c,id});scheduleRender()}
+function purge(c,id){const o=S.data[c][id];if(o&&S.assets&&!o.fromShop){const ids=[...(o.photos||[])];if(o.html)for(const m of o.html.matchAll(/(?:\/_blob\/|\/object\/sign\/nido-photos\/|#)([^"'?#\s)]+\/[^"'?#\s)]+)/g))ids.push(decodeURIComponent(m[1]));ids.forEach(a=>S.assets.delete(a).catch(()=>{}))}delete S.data[c][id];enqueue({t:'del',c,id});scheduleRender()}
 function saveApp(ch){S.app={...S.app,...ch};enqueue({t:'set',c:'_app',id:'app',b:S.app})}
 
 /* ---------- render ---------- */

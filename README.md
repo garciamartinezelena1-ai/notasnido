@@ -15,19 +15,23 @@ App web instalable en el móvil, con datos en Supabase y alojada en GitHub Pages
 | `sw.js` | Hace que la app abra sin conexión |
 | `vendor/` | Librerías incluidas (Supabase y DOMPurify), para no depender de terceros |
 
-## 1. Crear la base de datos en Supabase (5 min)
+## 1. Preparar Supabase (5 min)
 
-1. Entra en [supabase.com](https://supabase.com) y crea un proyecto nuevo (por ejemplo «nido»).
-2. Ve a **SQL Editor → New query**, pega todo el contenido de `supabase/schema.sql` y pulsa **Run**.
-   Debe terminar en «Success». Esto crea las tablas, los permisos, el almacenamiento de fotos y el tiempo real.
-3. Ve a **Authentication → Sign In / Providers → Email**:
-   - Para empezar más fácil, desactiva **Confirm email** (así se entra nada más crear la cuenta).
-   - Si lo dejas activado, cada persona recibirá un email para confirmar antes de entrar.
-4. Ve a **Authentication → URL Configuration** y en **Site URL** pon la dirección de tu GitHub Pages
-   (por ejemplo `https://tuusuario.github.io/nido/`).
-5. Ve a **Project Settings → API** (o **Data API**) y copia:
-   - **Project URL**
-   - La clave **anon public** (a veces llamada *publishable*).
+> Ya está hecho en el proyecto **FINANZAS LOS POLLOS** y `config.js` ya tiene sus datos. Solo falta el punto 2 de esta sección (Redirect URLs) cuando tengas la dirección de GitHub Pages.
+
+
+Puedes usar un proyecto que ya tengas (por ejemplo el de Finanzas): todo lo de NIDO lleva el prefijo
+`nido_` (tablas `nido_items`, `nido_profiles`, `nido_note_shares` y almacenamiento `nido-photos`),
+así que no toca nada de lo que ya hay. Si prefieres un proyecto nuevo y el plan gratuito no te deja crearlo, pausa o borra uno que no uses.
+
+1. Entra en tu proyecto → **SQL Editor → New query**, pega todo `supabase/schema.sql` y pulsa **Run** («Success»).
+2. **Authentication → URL Configuration → Redirect URLs → Add URL**: añade la dirección de tu GitHub Pages
+   (por ejemplo `https://tuusuario.github.io/nido/`). Si el proyecto lo comparte otra app, **no cambies el Site URL**.
+3. **Authentication → Sign In / Providers → Email → Confirm email**: si está activado, cada persona recibirá un email
+   para confirmar su cuenta antes de entrar. Ojo: este ajuste afecta a todas las apps del proyecto.
+4. **Project Settings → API** (o **Data API**): copia la **Project URL** y la clave **anon public** (o *publishable*).
+
+Las cuentas son del proyecto: si ya tienes cuenta en otra app del mismo proyecto, entra en NIDO con el mismo email y contraseña.
 
 ## 2. Conectar la app
 

@@ -5,6 +5,6 @@
    La clave anon es pública por diseño: la seguridad la dan los permisos (RLS) del schema.sql.
    NUNCA pegues aquí la clave "service_role" / "secret". */
 window.NIDO_CONFIG = {
-  SUPABASE_URL: 'https://TU_PROYECTO.supabase.co',
-  SUPABASE_ANON_KEY: 'PEGA_AQUI_TU_CLAVE_ANON'
+  SUPABASE_URL: 'https://ywiizlmarvnogebnxtaj.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_q9UyQss7-BiK1jM0i2y3ew_fDio3EuJ'
 };
