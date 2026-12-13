@@ -6,7 +6,27 @@
   const PIX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const configured = CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && !/TU_PROYECTO|PEGA_AQUI/.test(CFG.SUPABASE_URL + CFG.SUPABASE_ANON_KEY);
-  const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+  /* La sesión se guarda en dos sitios (localStorage + IndexedDB) para que no se pierda
+     y no haya que volver a entrar cada vez que se abre la app. */
+  const SKEY = 'nido-auth';
+  const idb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('nido-auth', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+    const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode); const st = t.objectStore('kv'); const q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); })).catch(() => null);
+    return { get: k => tx('readonly', st => st.get(k)), set: (k, v) => tx('readwrite', st => st.put(v, k)), del: k => tx('readwrite', st => st.delete(k)) };
+  })();
+  const storage = {
+    async getItem(k) { let v = null; try { v = localStorage.getItem(k); } catch { } if (v == null) { v = await idb.get(k); if (v != null) { try { localStorage.setItem(k, v); } catch { } } } return v ?? null; },
+    async setItem(k, v) { try { localStorage.setItem(k, v); } catch { } await idb.set(k, v); },
+    async removeItem(k) { try { localStorage.removeItem(k); } catch { } await idb.del(k); }
+  };
+  try { // conserva la sesión que ya existía con el nombre antiguo
+    const ref = (CFG.SUPABASE_URL || '').split('//')[1]?.split('.')[0];
+    const old = ref && localStorage.getItem('sb-' + ref + '-auth-token');
+    if (old && !localStorage.getItem(SKEY)) { localStorage.setItem(SKEY, old); idb.set(SKEY, old); }
+  } catch { }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { }
+  const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: SKEY, storage } }) : null;
   window.NIDO_SB = sb;
 
   /* ---------- pantalla de acceso ---------- */
