@@ -236,6 +236,8 @@ body.writing .bar{display:none}
 .sheet .lsel{margin:0 -22px;padding:2px 22px}.sheet .lsel button{color:var(--ink)}.sheet .lsel button.on{color:var(--f)}
 .sheet .tog button{background:var(--sf2)}.sheet .tog button.on{background:var(--c)}.sheet .tog .hoyb.on{background:#e3b448}
 .fldd{width:100%;border:0;background:var(--sf2);color:var(--ink);border-radius:12px;padding:11px 13px;font:500 16px var(--ft);outline:none;resize:none;field-sizing:content;color-scheme:dark}
+.addwho{margin-top:10px;align-items:center}.addwho .awl{font-size:13px;font-weight:700;color:var(--mut);margin-right:2px}
+.band .addwho button{background:var(--sf2);color:var(--ink)}.band .addwho button.on{background:var(--c);color:var(--f)}
 /* calculadora */
 .calc{background:var(--dark);border-radius:26px;padding:14px;color:#f4ece1}
 .cdisp{padding:10px 8px 16px;text-align:right;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end}
@@ -407,12 +409,12 @@ const photosHTML=(ph,id)=>`<div class="photos">${(ph||[]).map(p=>`<div class="ph
 /* ---------- captura rápida ---------- */
 function dest(){const d=lsGet('nido_dest','');return d==='note'||(S.data.taskcats[d]&&!S.data.taskcats[d].deleted)?d:defList()}
 function captureHTML(auto){const d=dest();return`<form class="cap" data-form="cap"><input name="q" placeholder="¿Qué tienes en mente?" autocomplete="off" enterkeyhint="done" ${auto?'autofocus':''}><button class="capgo" aria-label="Guardar">${ic('arrow')}</button></form>
- <div class="dest">${lists().map(l=>`<button type="button" class="${d===l.id?'on':''}" style="${cv(lp(l))}" data-a="dest" data-v="${esc(l.id)}"><span class="dd"></span>${esc(l.name)}</button>`).join('')}<button type="button" class="${d==='note'?'on':''}" style="--c:#f4ece1;--f:#241d21" data-a="dest" data-v="note">${ic('note')}Nota</button></div>`}
+ <div class="dest">${lists().map(l=>`<button type="button" class="${d===l.id?'on':''}" style="${cv(lp(l))}" data-a="dest" data-v="${esc(l.id)}"><span class="dd"></span>${esc(l.name)}</button>`).join('')}<button type="button" class="${d==='note'?'on':''}" style="--c:#f4ece1;--f:#241d21" data-a="dest" data-v="note">${ic('note')}Nota</button></div>${addWhoHTML()}`}
 function capture(form){const inp=form.querySelector('input');const t=inp.value.trim();if(!t)return;const d=dest();
  if(d==='note'){put('notes',{id:gid(),title:'',html:`<p>${esc(t)}</p>`,text:t,folder:'',tags:[]});toast('Nota guardada')}
  else{if(!d){toast('Primero pulsa «Empezar» para crear tus listas');return}addTask(d,t);toast(`Añadido a ${S.data.taskcats[d].name}`)}
  inp.value='';inp.focus()}
-function addTask(cat,title,sec=''){const minO=Math.min(0,...tasks().filter(t=>t.cat===cat&&!t.done).map(t=>t.order??0));return put('tasks',{id:gid(),title,cat,sec,due:'',desc:'',photos:[],comments:[],priority:'media',done:false,archived:false,order:minO-1})}
+function addTask(cat,title,sec='',who){const minO=Math.min(0,...tasks().filter(t=>t.cat===cat&&!t.done).map(t=>t.order??0));return put('tasks',{id:gid(),title,cat,sec,who:who??[...ADDWHO],due:'',desc:'',photos:[],comments:[],priority:'media',done:false,archived:false,order:minO-1})}
 
 /* =================== INICIO =================== */
 const DATE=()=>esc(new Date().toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}));
@@ -434,10 +436,16 @@ V.inicio=()=>{const ls=lists(),pend=tasks().filter(t=>!t.done).sort(sortPend),no
 function taskRow(t,o={}){const open=S.ui.open===t.id&&!o.home,l=listOf(t),dl=t.due&&!t.done?dueLbl(t.due):null;
  const meta=[whoHTML(t)&&!open?`<span class="whos">${whoHTML(t)}</span>`:'',t.hoy&&!t.done&&!open&&!o.inHoy?`<span class="tod">${ic('sun')}Hoy</span>`:'',o.home&&l?`<span class="tag" style="${cv(lp(l))}">${esc(l.name)}</span>`:'',dl?`<span class="${dl[0]}">${ic('cal')}${dl[1]}</span>`:'',t.desc&&!open?`<span>${ic('desc')}</span>`:'',t.photos?.length&&!open?`<span>${ic('image')}${t.photos.length}</span>`:''].join('');
  return`<li class="tr ${t.done?'done':''}" data-id="${esc(t.id)}"><div class="trh"><button class="ck" data-a="toggle" data-id="${esc(t.id)}" aria-label="${t.done?'Desmarcar':'Completar'}"><i>${ic('check')}</i></button><button class="tm" data-a="${o.home&&!o.virt?'openTaskHome':'expand'}" data-id="${esc(t.id)}"><span class="tt">${esc(t.title)}</span><span class="tmeta">${meta}</span></button>${o.drag&&!open?`<span class="hdl" data-drag aria-label="Arrastrar para ordenar">${ic('grip')}</span>`:''}</div>${open?taskEditor(t):''}</li>`}
-const PEOPLE=[{id:'dani',n:'Dani',c:'#4b607f',f:'#f4ece1'},{id:'elena',n:'Elena',c:'#f0702a',f:'#241d21'},{id:'eric',n:'Eric',c:'#8f9b72',f:'#241d21'}];
+const PEOPLE=[{id:'dani',n:'Dani',c:'#4b607f',f:'#f4ece1'},{id:'eric',n:'Eric',c:'#8f9b72',f:'#241d21'},{id:'elena',n:'Elena',c:'#f0702a',f:'#241d21'}];
+const PORD={dani:0,eric:1,elena:2};
+const pkey=t=>Math.min(9,...(t.who||[]).map(w=>PORD[w]??9));
+const byPerson=(x,y)=>pkey(x)-pkey(y)||byOrder(x,y);
+const whoOrdered=t=>[...(t.who||[])].sort((a,b)=>(PORD[a]??9)-(PORD[b]??9));
+let ADDWHO=[];
+const addWhoHTML=()=>`<div class="tog addwho"><span class="awl">Para:</span>${PEOPLE.map(p=>`<button type="button" class="${ADDWHO.includes(p.id)?'on':''}" style="--c:${p.c};--f:${p.f}" data-a="addWho" data-p="${p.id}"><span class="dd"></span>${p.n}</button>`).join('')}</div>`;
 const person=id=>PEOPLE.find(p=>p.id===id);
 const isHoy=t=>!t.done&&(t.hoy||(t.due&&t.due<=today()));
-const whoHTML=t=>(t.who||[]).map(person).filter(Boolean).map(p=>`<span class="who" style="--c:${p.c};--f:${p.f}">${p.n}</span>`).join('');
+const whoHTML=t=>whoOrdered(t).map(person).filter(Boolean).map(p=>`<span class="who" style="--c:${p.c};--f:${p.f}">${p.n}</span>`).join('');
 function chooserHTML(t){return`<div class="tog"><button type="button" class="hoyb ${t.hoy?'on':''}" data-a="tHoy" data-id="${esc(t.id)}">${ic('sun')}Hoy</button>${PEOPLE.map(p=>`<button type="button" class="${(t.who||[]).includes(p.id)?'on':''}" style="--c:${p.c};--f:${p.f}" data-a="tWho" data-id="${esc(t.id)}" data-p="${p.id}"><span class="dd"></span>${p.n}</button>`).join('')}</div>`}
 const SECDEF=[['sec-hardware','Hardware'],['sec-green','Green market'],['sec-abot','Abot Kaya'],['sec-prince','Prince'],['sec-charcu','Charcutería'],['sec-pan','Panadería']];
 const secs=()=>Array.isArray(S.app.secs)?S.app.secs:SECDEF.map(([id,name])=>({id,name}));
@@ -459,18 +467,18 @@ function virtInfo(v){if(v==='@hoy')return{name:'Hoy',sub:'Cosas para hoy',pr:['#
 function specialCards(all){const pend=all.filter(t=>!t.done);return`<div class="spec">${['@hoy',...PEOPLE.map(p=>'@p:'+p.id)].map(v=>{const vi=virtInfo(v),n=pend.filter(vi.f).length;return`<button class="sc" style="${cv(vi.pr)}" data-a="openList" data-id="${v}"><span class="ini">${vi.ini}</span><b>${esc(vi.name)}</b><em>${n||'·'}</em></button>`}).join('')}</div>`}
 V.listas=()=>{const ls=lists(),all=tasks();
  if(S.ui.list&&S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);if(vi){const mine=all.filter(vi.f);const pend=mine.filter(t=>!t.done).sort(sortPend),done=all.filter(t=>t.done&&(vi.pid?(t.who||[]).includes(vi.pid):t.hoy)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,30);
-  const groups=lists().map(l=>[l,pend.filter(t=>t.cat===l.id)]).filter(g=>g[1].length);
+  const groups=lists().map(l=>[l,pend.filter(t=>t.cat===l.id).sort(byPerson)]).filter(g=>g[1].length);
   return`<section class="band" style="--b:${vi.pr[0]};--bf:${vi.pr[1]}">${backRow('closeList')}<h1>${esc(vi.name)}</h1><p class="sub">${pend.length} por hacer · ${esc(vi.sub)}</p>
-  <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="Añadir a ${esc(vi.name)} (lista General)" autocomplete="off" enterkeyhint="done"></form></section>
+  <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="Añadir a ${esc(vi.name)} (lista General)" autocomplete="off" enterkeyhint="done"></form>${S.ui.list==='@hoy'?addWhoHTML():''}</section>
   <section class="pap">${groups.length?groups.map(([l,ts])=>`<h2 class="sh"><span class="stag" style="${cv(lp(l))}">${esc(l.name)}</span><span style="color:var(--mut);font-size:13px">${ts.length}</span></h2><ul class="tl">${ts.map(t=>taskRow(t,{virt:true,inHoy:S.ui.list==='@hoy'})).join('')}</ul>`).join(''):`<div class="hatch">${S.ui.list==='@hoy'?'Nada para hoy. Marca «Hoy» en cualquier tarea':'Nada asignado todavía'}</div>`}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Hechas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t,{virt:true})).join('')}</ul>`:''}`:''}</section>`}S.ui.list=null}
- if(S.ui.list&&S.data.taskcats[S.ui.list]&&!S.data.taskcats[S.ui.list].deleted){const l=S.data.taskcats[S.ui.list],pr=lp(l);const mine=all.filter(t=>t.cat===l.id);const pend=mine.filter(t=>!t.done).sort(byOrder),done=mine.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+ if(S.ui.list&&S.data.taskcats[S.ui.list]&&!S.data.taskcats[S.ui.list].deleted){const l=S.data.taskcats[S.ui.list],pr=lp(l);const mine=all.filter(t=>t.cat===l.id);const pend=mine.filter(t=>!t.done).sort(byPerson),done=mine.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const shop=isShop(l);if(!S.ui.sec||(S.ui.sec!=='all'&&!secName(S.ui.sec)))S.ui.sec='all';let shopBody='';
-  if(shop&&pend.length){const ids=new Set(secs().map(x=>x.id));const pk=t=>{const n=(t.who||[]).map(w=>(person(w)||{}).n).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es'));return n.length?n.join(' '):'~'};const ps=a=>a.sort((x,y)=>pk(x).localeCompare(pk(y),'es')||byOrder(x,y));
+  if(shop&&pend.length){const ids=new Set(secs().map(x=>x.id));const pk=t=>{const n=(t.who||[]).map(w=>(person(w)||{}).n).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es'));return n.length?n.join(' '):'~'};const ps=a=>a.sort(byPerson);
    const groups=S.ui.sec==='all'?[...secs().map(x=>[x.name,ps(pend.filter(t=>t.sec===x.id)),sp(x.id)]),['Sin sección',ps(pend.filter(t=>!ids.has(t.sec))),null]].filter(g=>g[1].length):[[null,ps(pend.filter(t=>t.sec===S.ui.sec))]];
    shopBody=groups.length&&groups.some(g=>g[1].length)?groups.map(([n,ts,pc])=>`${n?`<h2 class="sh">${pc?`<span class="stag" style="${cv(pc)}">${esc(n)}</span>`:esc(n)}<span style="color:var(--mut);font-size:13px">${ts.length}</span></h2>`:''}${ts.length?`<ul class="tl">${ts.map(t=>taskRow(t,{drag:ts.length>1})).join('')}</ul>`:''}`).join(''):`<div class="hatch">Nada pendiente en ${esc(secName(S.ui.sec))}</div>`}
   return`<section class="band" style="--b:${pr[0]};--bf:${pr[1]}">${S.view==='compras'?`<div class="top"><span class="grow"></span><span class="sync"></span><button class="ib" data-a="search" aria-label="Buscar">${ic('search')}</button></div>`:backRow('closeList')}<h1>${esc(l.name)}</h1><p class="sub">${pend.length} por hacer${done.length?` · ${done.length} hechas`:''}</p>
-  <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="${shop&&S.ui.sec!=='all'&&secName(S.ui.sec)?'Añadir a '+esc(secName(S.ui.sec)):'Añadir tarea'}" autocomplete="off" enterkeyhint="done"></form>
+  <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="${shop&&S.ui.sec!=='all'&&secName(S.ui.sec)?'Añadir a '+esc(secName(S.ui.sec)):'Añadir tarea'}" autocomplete="off" enterkeyhint="done"></form>${addWhoHTML()}
   ${shop?`<div class="dest secs"><button type="button" class="${S.ui.sec==='all'?'on':''}" data-a="sec" data-v="all">Todas</button>${secs().map(x=>`<button type="button" class="${S.ui.sec===x.id?'on':''}" style="${cv(sp(x.id))}" data-a="sec" data-v="${esc(x.id)}"><span class="dd"></span>${esc(x.name)}<span class="c">${pend.filter(t=>t.sec===x.id).length||''}</span></button>`).join('')}<button type="button" data-a="addSec">${ic('plus')}</button><button type="button" data-a="editSecs" aria-label="Editar secciones">${ic('edit')}</button></div>`:''}</section>
   <section class="pap">${shopBody||(pend.length?`<ul class="tl" id="tl">${pend.map(t=>taskRow(t,{drag:pend.length>1})).join('')}</ul>`:`<div class="hatch">${done.length?'Todo hecho':'Escribe arriba y pulsa Enter'}</div>`)}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Completadas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t)).join('')}</ul>`:''}`:''}</section>`}
@@ -648,7 +656,7 @@ async function doShare(){const i=$('#shEmail'),m=$('#shMsg'),email=i.value.trim(
  try{const p=await NIDO_SHARE.add(S.shareNote,email);S.lastShareEmail=email;toast('Compartida con '+(p.name||email));await S.shareDraw()}catch(e){m.textContent=e.message}}
 
 /* =================== NUEVA TAREA (con todas las opciones) =================== */
-function newTaskSheet(preset={}){const d=dest();S.nt={title:'',cat:preset.cat||(d&&d!=='note'?d:defList()),sec:preset.sec||'',hoy:!!preset.hoy,who:preset.who||[],due:'',desc:''};drawNT(true)}
+function newTaskSheet(preset={}){const d=dest();S.nt={title:'',cat:preset.cat||(d&&d!=='note'?d:defList()),sec:preset.sec||'',hoy:!!preset.hoy,who:preset.who||[...ADDWHO],due:'',desc:''};drawNT(true)}
 function drawNT(first){const n=S.nt,l=S.data.taskcats[n.cat],shop=isShop(l);
  const html=`<div class="ntop"><b>Nueva tarea</b><span class="grow"></span><button class="btn sm" data-a="newNote">${ic('note')}Nota</button><button class="btn sm" data-a="newMeasureG">${ic('ruler')}Medida</button></div>
  <form data-form="nt" class="cap" style="margin:6px 0 12px"><input id="ntTitle" placeholder="¿Qué hay que hacer?" autocomplete="off" enterkeyhint="done" value="${esc(n.title)}"><button class="capgo" aria-label="Guardar">${ic('arrow')}</button></form>
@@ -678,6 +686,7 @@ const A={
  fab:()=>{if(S.view==='notas'){newNote();return}if(S.view==='medidas'){A.newMeasure();return}
   const L0=S.ui.list;if((S.view==='listas'||S.view==='compras')&&L0){if(L0[0]==='@'){const vi=virtInfo(L0);newTaskSheet(L0==='@hoy'?{hoy:true}:{who:[vi.pid]});return}newTaskSheet({cat:L0,sec:S.ui.sec!=='all'?S.ui.sec:''});return}
   newTaskSheet()},
+ addWho:el=>{const p=el.dataset.p;ADDWHO=ADDWHO.includes(p)?ADDWHO.filter(x=>x!==p):[...ADDWHO,p];$$('.addwho [data-p="'+p+'"]').forEach(b=>b.classList.toggle('on',ADDWHO.includes(p)));const i=$('#addIn')||$('main .cap input');i&&i.focus({preventScroll:true})},
  ntCat:el=>{ntRead();S.nt.cat=el.dataset.v;drawNT()},ntSec:el=>{ntRead();S.nt.sec=S.nt.sec===el.dataset.v?'':el.dataset.v;drawNT()},
  ntHoy:el=>{S.nt.hoy=!S.nt.hoy;el.classList.toggle('on',S.nt.hoy)},
  ntWho:el=>{const w=new Set(S.nt.who);w.has(el.dataset.p)?w.delete(el.dataset.p):w.add(el.dataset.p);S.nt.who=[...w];el.classList.toggle('on',w.has(el.dataset.p))},
@@ -746,7 +755,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');i
  if(k==='nt')ntSave(false);
  if(k==='share')doShare();
  if(k==='invite'){const i=$('#invEmail'),m=$('#invMsg');if(!i.value.trim())return;m.textContent='Añadiendo…';NIDO_SPACE.invite(i.value.trim()).then(p=>{toast(p.name+' ya comparte tu NIDO');drawSpace()}).catch(er=>{m.textContent=er.message})}
- if(k==='add'){const i=$('#addIn'),t=i.value.trim();if(!t)return;if(S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);const o=addTask(defList(),t);patch('tasks',o.id,S.ui.list==='@hoy'?{hoy:true}:{who:[vi.pid]})}else{const l=S.data.taskcats[S.ui.list];addTask(S.ui.list,t,l&&isShop(l)&&S.ui.sec!=='all'&&S.ui.sec?S.ui.sec:'')}i.value='';i.focus()}
+ if(k==='add'){const i=$('#addIn'),t=i.value.trim();if(!t)return;if(S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);const o=addTask(defList(),t,'',S.ui.list==='@hoy'?undefined:[vi.pid]);if(S.ui.list==='@hoy')patch('tasks',o.id,{hoy:true})}else{const l=S.data.taskcats[S.ui.list];addTask(S.ui.list,t,l&&isShop(l)&&S.ui.sec!=='all'&&S.ui.sec?S.ui.sec:'')}i.value='';i.focus()}
  if(k==='newSec'){const i=$('#newSecIn'),n=i.value.trim();if(!n)return;saveApp({secs:[...secs(),{id:gid(),name:n}]});S.secDraw&&S.secDraw();render();setTimeout(()=>$('#newSecIn')?.focus(),30)}
  if(k==='newList'){const i=$('#newListIn'),n=i.value.trim();if(!n)return;const ls=lists();put('taskcats',{id:gid(),name:n,order:ls.length?Math.max(...ls.map(l=>l.order??0))+1:0,color:LCOL[ls.length%LCOL.length]});requestAnimationFrame(()=>$('#newListIn')?.focus())}});
 document.addEventListener('input',e=>{const t=e.target;
