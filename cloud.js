@@ -213,6 +213,40 @@
     return api;
   }
 
+  /* ---------- Freelance: datos privados de cada persona (tabla nido_private) ---------- */
+  function makePriv(uid) {
+    const KEY = 'nido_priv_' + uid, PEND = 'nido_priv_pend_' + uid;
+    const rd = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+    const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
+    let rows = rd(KEY), pend = rd(PEND), busy = false;
+    async function flush() {
+      if (busy) return; busy = true;
+      try {
+        for (const id of Object.keys(pend)) {
+          const d = pend[id];
+          const r = d === null ? await sb.from('nido_private').delete().match({ user_id: uid, id })
+            : await sb.from('nido_private').upsert({ user_id: uid, id, data: d, updated_at: new Date().toISOString() }, { onConflict: 'user_id,id' });
+          if (r.error) throw r.error;
+          if (pend[id] === d) { delete pend[id]; wr(PEND, pend); }
+        }
+      } catch { setTimeout(flush, 8000); } finally { busy = false; }
+    }
+    addEventListener('online', flush);
+    return {
+      cached: () => ({ ...rows }),
+      pending: () => Object.keys(pend).length,
+      async load() {
+        const { data, error } = await sb.from('nido_private').select('id,data').eq('user_id', uid);
+        if (error) throw error;
+        const m = {}; for (const r of data) m[r.id] = r.data;
+        for (const id of Object.keys(pend)) { if (pend[id] === null) delete m[id]; else m[id] = pend[id]; }
+        rows = m; wr(KEY, rows); return { ...rows };
+      },
+      put(id, d) { rows[id] = d; pend[id] = d; wr(KEY, rows); wr(PEND, pend); flush(); },
+      del(id) { delete rows[id]; pend[id] = null; wr(KEY, rows); wr(PEND, pend); flush(); }
+    };
+  }
+
   /* ---------- arranque ---------- */
   let ready;
   window.claude = {
@@ -248,6 +282,7 @@
         const name = (user.user_metadata && user.user_metadata.name) || (user.email || '').split('@')[0];
         window.NIDO_AUTH = { email: user.email, name, signOut: async () => { try { localStorage.removeItem('nido_cache_' + owner); } catch { } await sb.auth.signOut(); location.reload(); } };
         window.NIDO_SHARE = makeShare(uid, owner);
+        window.NIDO_PRIV = makePriv(uid);
         return { db: makeDb(owner), user: { id: async () => owner, isOwner: async () => owner === uid }, assets: makeAssets(owner), downloads };
       })();
       return ready.then(c => c ? c[name] ?? null : null);

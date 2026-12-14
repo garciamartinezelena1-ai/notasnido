@@ -115,6 +115,8 @@ body.writing .bar{display:none}
 .over{color:var(--red)}.tod{color:var(--tc)}
 .hdl{width:40px;height:44px;display:grid;place-items:center;color:var(--mut);opacity:.5;touch-action:none;cursor:grab;flex:none}
 .hdl .i{width:18px;height:18px}
+.fln{display:block;width:100%;min-height:150px;border:0;border-radius:18px;background:var(--sf);color:var(--ink);padding:14px 16px;font:inherit;font-size:16px;line-height:1.45;resize:vertical;outline:none}
+.flact{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
 .lrow.drag{position:relative;z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2)}
 [data-dkind] .lrow{transition:transform .18s}[data-dkind] .lrow.drag{transition:none}
 .tr.drag{z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2);transition:none}
@@ -316,7 +318,7 @@ const num=v=>{if(typeof v==='number')return v;const n=parseFloat(String(v??'').r
 const blob=id=>window.NIDO_IMG?NIDO_IMG.url(id):'/_blob/'+encodeURIComponent(id);
 function ago(ts){const s=(now()-ts)/1000;if(s<60)return'ahora';if(s<3600)return`hace ${Math.floor(s/60)} min`;if(s<86400)return`hace ${Math.floor(s/3600)} h`;if(s<604800)return`hace ${Math.floor(s/86400)} d`;return short(ymd(new Date(ts)))}
 function dueLbl(s){const t=today();if(s<t)return['over',s===addDays(t,-1)?'Ayer':short(s)];if(s===t)return['tod','Hoy'];if(s===addDays(t,1))return['tod','Mañana'];return['',short(s)]}
-const P={home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',lists:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',ruler:'<path d="M3 17 17 3l4 4L7 21z"/><path d="m7.5 12.5 2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',gear:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',back:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',down:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m6 15 6-6 6 6"/>',grip:'<path d="M5 9h14M5 15h14"/>',check:'<path d="m5 12 5 5 9-10"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',text:'<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',desc:'<path d="M4 6h16M4 12h16M4 18h10"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',olist:'<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 1 1 2.4 1.2L4 19h3"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',color:'<path d="M4 21h16"/><path d="m7 17 5-13 5 13M9 12.5h6"/>',restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',dl:'<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',ul:'<path d="M12 20V9m0 0-4 4m4-4 4 4M5 4h14"/>',share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.5L21 8H6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',calc:'<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01" stroke-width="2.4"/>',swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'};
+const P={brief:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/>',home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',lists:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',ruler:'<path d="M3 17 17 3l4 4L7 21z"/><path d="m7.5 12.5 2 2M10.5 9.5l2 2M13.5 6.5l2 2"/>',gear:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',back:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',down:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m6 15 6-6 6 6"/>',grip:'<path d="M5 9h14M5 15h14"/>',check:'<path d="m5 12 5 5 9-10"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',text:'<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',desc:'<path d="M4 6h16M4 12h16M4 18h10"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',olist:'<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 1 1 2.4 1.2L4 19h3"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',color:'<path d="M4 21h16"/><path d="m7 17 5-13 5 13M9 12.5h6"/>',restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',dl:'<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',ul:'<path d="M12 20V9m0 0-4 4m4-4 4 4M5 4h14"/>',share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.5L21 8H6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',calc:'<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01" stroke-width="2.4"/>',swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
 const LCOL=['#a8838f','#c4703f','#7f9a8a','#8c7aa0','#b59058','#6f8ea3','#9d6b6b','#7c8a5f'];
 const FONTS=[['Manrope','Manrope, sans-serif'],['Lora','Lora, serif'],['Playfair','"Playfair Display", serif'],['Merriweather','Merriweather, serif'],['Inter','Inter, sans-serif'],['A mano','Caveat, cursive'],['Mono','"JetBrains Mono", monospace']];
@@ -375,7 +377,7 @@ function render(){
  applyTheme();
  const writing=S.view==='notas'&&!!S.ui.noteId&&S.data.notes[S.ui.noteId]&&!S.data.notes[S.ui.noteId].deleted;
  document.body.classList.toggle('writing',!!writing);
- const nb=NAV.map(([v,l,i])=>`<button class="${S.view===v||((S.view==='ajustes'||S.view==='listas')&&v==='inicio')?'on':''}" data-a="go" data-v="${v}" aria-label="${l}" title="${l}">${ic(i)}</button>`);$('#nav').innerHTML=nb.join('');
+ const nb=(flOn()?[NAV[0],['freelance','Freelance','brief'],...NAV.slice(1)]:NAV).map(([v,l,i])=>`<button class="${S.view===v||((S.view==='ajustes'||S.view==='listas')&&v==='inicio')?'on':''}" data-a="go" data-v="${v}" aria-label="${l}" title="${l}">${ic(i)}</button>`);$('#nav').innerHTML=nb.join('');
  const ed=$('#ed');
  if(writing&&ed&&ed.dataset.id===S.ui.noteId){syncUI();return}
  if(S.noCloud){$('#main').innerHTML=`<section class="band">${topRow()}<h1>NIDO</h1></section><section class="pap"><div class="hatch" style="text-align:left"><b>No se puede conectar con tu espacio</b><p style="color:var(--mut);margin:6px 0 0">Revisa tu conexión y que config.js tenga los datos de Supabase.</p></div></section>`;syncUI();return}
@@ -387,9 +389,10 @@ const V={},AFTER={};
 const comprasId=()=>(lists().find(isShop)||{}).id;
 V.compras=()=>{const id=comprasId();if(!id)return`<section class="band">${topRow()}<h1>Compras</h1></section><section class="pap"><div class="hatch">No tienes una lista llamada «Compras».<br><br><button class="btn pri" data-a="mkCompras">Crear lista Compras</button></div></section>`;S.ui.list=id;return V.listas()};
 function go(v){if(location.hash.slice(1)!==v)location.hash=v;else route(true)}
-function route(same){const v=location.hash.slice(1);const nv=['inicio','listas','notas','medidas','ajustes','calc','compras'].includes(v)?v:'inicio';
+function route(same){const v=location.hash.slice(1);const nv=['inicio','listas','notas','medidas','ajustes','calc','compras','freelance'].includes(v)?v:'inicio';
  if(S.view==='notas'&&(nv!=='notas'||same))leaveNote();
- if(same===true||nv!==S.view){if(nv==='listas'&&(same===true||S.view!=='listas')&&!S.keepList){S.ui.list=null;S.ui.editLists=false}if(nv==='notas'&&!S.keepNote){S.ui.noteId=null;S.ui.sharedOpen=null}if(nv==='medidas')S.ui.mopen=null}
+ if(same===true||nv!==S.view){if(nv==='listas'&&(same===true||S.view!=='listas')&&!S.keepList){S.ui.list=null;S.ui.editLists=false}if(nv==='notas'&&!S.keepNote){S.ui.noteId=null;S.ui.sharedOpen=null}if(nv==='medidas')S.ui.mopen=null;if(nv==='freelance')S.ui.fp=null}
+ if(nv==='freelance')flLoad();if(S.view==='freelance'&&nv!=='freelance')flSaveNotes();
  S.keepList=S.keepNote=false;S.ui.open=S.ui.open&&(nv==='listas'||nv==='compras')?S.ui.open:null;
  S.view=nv;render();scrollTo(0,0)}
 addEventListener('hashchange',()=>route());
@@ -688,7 +691,7 @@ AFTER.ajustes=()=>drawSpace();
 /* =================== ACCIONES =================== */
 const A={
  go:el=>go(el.dataset.v),search:()=>openSearch(),closeSheet:()=>closeSheet(),lightbox:el=>lightbox(el.currentSrc||el.src||el.dataset.src),
- fab:()=>{if(S.view==='notas'){newNote();return}if(S.view==='medidas'){A.newMeasure();return}
+ fab:()=>{if(S.view==='freelance'){const i=$('#flTaskIn')||$('#flNewIn');if(i){scrollTo(0,0);i.focus()}return}if(S.view==='notas'){newNote();return}if(S.view==='medidas'){A.newMeasure();return}
   const L0=S.ui.list;if((S.view==='listas'||S.view==='compras')&&L0){if(L0[0]==='@'){const vi=virtInfo(L0);newTaskSheet(L0==='@hoy'?{hoy:true}:{who:[vi.pid]});return}newTaskSheet({cat:L0,sec:S.ui.sec!=='all'?S.ui.sec:''});return}
   newTaskSheet()},
  addWho:el=>{const p=el.dataset.p;ADDWHO=ADDWHO.includes(p)?ADDWHO.filter(x=>x!==p):[...ADDWHO,p];$$('.addwho [data-p="'+p+'"]').forEach(b=>b.classList.toggle('on',ADDWHO.includes(p)))},
@@ -795,11 +798,54 @@ document.addEventListener('paste',async e=>{if(!e.target.closest||!e.target.clos
 addEventListener('pagehide',()=>{saveNote();flushTaskEdit()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNote();flushTaskEdit();const b=$('.mf');if(b&&b.dataset.mid!=='new')saveMeasureBox(b)}else flush()});
 
+/* =================== FREELANCE (privado, solo Elena) =================== */
+const ME_ELENA='garciamartinezelena1@gmail.com';
+const flOn=()=>!!window.NIDO_PRIV&&((window.NIDO_AUTH||{}).email||'').toLowerCase()===ME_ELENA;
+const FPAL=[['#4b607f','#f4ece1'],['#8f9b72','#241d21'],['#f0702a','#241d21'],['#634d5a','#f4ece1'],['#3d7a74','#f4ece1'],['#c2472f','#f4ece1'],['#e2a29c','#241d21']];
+S.fl=null;
+function flAll(){if(!S.fl&&window.NIDO_PRIV)S.fl=NIDO_PRIV.cached();return Object.values(S.fl||{}).filter(p=>p&&p.kind==='proj')}
+function flPut(o){o={...o,updatedAt:now()};S.fl[o.id]=o;NIDO_PRIV.put(o.id,o);return o}
+function flSeed(){if(S.fl.__seed)return;const have=flAll().map(p=>norm(p.name));['VIVO Ingeniería','Gusto Mo','Jesús Guardiola Nutrición'].forEach((n,i)=>{if(!have.includes(norm(n)))flPut({id:gid(),kind:'proj',name:n,status:'activo',color:i,order:i,tasks:[],notes:'',createdAt:now()})});flPut({id:'__seed',kind:'meta'})}
+function flLoad(){if(!flOn())return;NIDO_PRIV.load().then(m=>{S.fl=m;flSeed();if(S.view==='freelance'&&!isEditing())render()}).catch(()=>{if(S.view==='freelance')toast('Sin conexión: verás lo último guardado')})}
+function flSaveNotes(){const ta=$('#flNotes');if(!ta)return;clearTimeout(S.flnT);const p=S.fl&&S.fl[ta.dataset.id];if(p&&(p.notes||'')!==ta.value)flPut({...p,notes:ta.value})}
+function flCard(x){const n=(x.tasks||[]).filter(t=>!t.done).length;return`<button class="wcard" style="${cv(FPAL[(x.color||0)%FPAL.length])}" data-a="flOpen" data-id="${esc(x.id)}"><span class="ini">${ini(x.name)}</span><small>${n?n+(n>1?' tareas pendientes':' tarea pendiente'):'Al día'}</small><b>${esc(x.name)}</b><em>${n||''}</em></button>`}
+V.freelance=()=>{if(!flOn()){S.view='inicio';return V.inicio()}const all=flAll();const p=S.ui.fp&&S.fl&&S.fl[S.ui.fp];if(p)return flProj(p);S.ui.fp=null;
+ const act=all.filter(x=>x.status!=='fin').sort(byOrder),fin=all.filter(x=>x.status==='fin').sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0));
+ return`<section class="band" style="--b:#634d5a;--bf:#f4ece1">${topRow()}<h1>Freelance</h1><p class="sub">Solo para ti · ${act.length} ${act.length===1?'proyecto en curso':'proyectos en curso'}</p>
+ <form class="add" data-form="flNew">${ic('plus')}<input id="flNewIn" placeholder="Nuevo proyecto" autocomplete="off" enterkeyhint="done"></form></section>
+ <section class="pap">${act.length?`<h2 class="sh">En curso</h2><div class="wallet">${act.map(flCard).join('')}</div>`:`<div class="hatch">No tienes proyectos en curso. Escribe arriba el nombre de uno.</div>`}
+ ${fin.length?`<button class="donebtn ${S.ui.flFin?'on':''}" data-a="flFinT">Finalizados (${fin.length}) ${ic('down')}</button>${S.ui.flFin?`<ul class="tl">${fin.map(x=>`<li class="tr done"><div class="trh"><button class="tm" data-a="flOpen" data-id="${esc(x.id)}"><span class="tt">${esc(x.name)}</span><span class="tmeta"><span>Finalizado ${x.finishedAt?ago(x.finishedAt):''}</span></span></button></div></li>`).join('')}</ul>`:''}`:''}</section>`};
+function flProj(p){const pr=FPAL[(p.color||0)%FPAL.length],ts=p.tasks||[],pend=ts.filter(t=>!t.done),done=ts.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),fin=p.status==='fin';
+ const row=t=>`<li class="tr ${t.done?'done':''}" data-id="${esc(t.id)}"><div class="trh"><button class="ck" data-a="flTk" data-id="${esc(t.id)}" aria-label="${t.done?'Desmarcar':'Completar'}"><i>${ic('check')}</i></button><span class="tm"><span class="tt">${esc(t.t)}</span></span><button class="ib" data-a="flTdel" data-id="${esc(t.id)}" aria-label="Quitar">${ic('x')}</button></div></li>`;
+ return`<section class="band" style="--b:${pr[0]};--bf:${pr[1]}">${backRow('flBack',`<button class="ib" data-a="flRen" aria-label="Renombrar">${ic('edit')}</button>`)}<h1>${esc(p.name)}</h1><p class="sub">${fin?'Finalizado · ':''}${pend.length} por hacer${done.length?` · ${done.length} hechas`:''}</p>
+ <form class="add" data-form="flTask">${ic('plus')}<input id="flTaskIn" placeholder="Añadir tarea al proyecto" autocomplete="off" enterkeyhint="done"></form></section>
+ <section class="pap">${pend.length?`<ul class="tl">${pend.map(row).join('')}</ul>`:`<div class="hatch">${done.length?'Todo hecho':'Apunta aquí lo que tienes que hacer en este proyecto'}</div>`}
+ ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Hechas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(row).join('')}</ul>`:''}`:''}
+ <h2 class="sh">Notas del proyecto</h2><textarea id="flNotes" class="fln" data-id="${esc(p.id)}" placeholder="Contacto, precio, plazos, accesos…">${esc(p.notes||'')}</textarea>
+ <div class="flact">${fin?`<button class="btn pri" data-a="flReopen">${ic('restore')}Reabrir proyecto</button>`:`<button class="btn pri" data-a="flFinish">${ic('check')}Finalizar proyecto</button>`}<button class="btn ghost" data-a="flDel">${ic('trash')}Eliminar</button></div></section>`}
+const flCur=()=>S.fl&&S.fl[S.ui.fp];
+Object.assign(A,{
+ flOpen:el=>{flSaveNotes();S.ui.fp=el.dataset.id;S.ui.showDone=false;render();scrollTo(0,0)},
+ flBack:()=>{flSaveNotes();S.ui.fp=null;render();scrollTo(0,0)},
+ flFinT:()=>{S.ui.flFin=!S.ui.flFin;render()},
+ flTk:el=>{const p=flCur();if(!p)return;flSaveNotes();flPut({...p,tasks:(p.tasks||[]).map(t=>t.id===el.dataset.id?{...t,done:!t.done,doneAt:t.done?null:now()}:t)});render()},
+ flTdel:el=>{const p=flCur();if(!p)return;flSaveNotes();flPut({...p,tasks:(p.tasks||[]).filter(t=>t.id!==el.dataset.id)});render()},
+ flRen:async()=>{const p=flCur();if(!p)return;flSaveNotes();const v=await askText('Nombre del proyecto',p.name);if(v&&v.trim()){flPut({...flCur(),name:v.trim()});render()}},
+ flFinish:async()=>{flSaveNotes();const p=flCur();if(!p)return;if(!await ask(`¿Finalizar «${p.name}»? Pasará a Finalizados y podrás reabrirlo cuando quieras.`,'Finalizar',false))return;flPut({...flCur(),status:'fin',finishedAt:now()});S.ui.fp=null;render();scrollTo(0,0);toast('Proyecto finalizado')},
+ flReopen:()=>{flSaveNotes();const p=flCur();if(!p)return;const o=Math.min(0,...flAll().filter(x=>x.status!=='fin').map(x=>x.order??0))-1;flPut({...p,status:'activo',finishedAt:null,order:o});render();toast('Proyecto reabierto')},
+ flDel:async()=>{const p=flCur();if(!p)return;if(!await ask(`¿Eliminar «${p.name}» y todas sus tareas para siempre?`))return;delete S.fl[p.id];NIDO_PRIV.del(p.id);S.ui.fp=null;render();scrollTo(0,0)}});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-form^=fl]');if(!f)return;e.preventDefault();const k=f.dataset.form,i=f.querySelector('input'),v=i.value.trim();if(!v)return;
+ if(k==='flNew'){const all=flAll(),act=all.filter(x=>x.status!=='fin');flPut({id:gid(),kind:'proj',name:v,status:'activo',color:all.length%FPAL.length,order:Math.min(0,...act.map(x=>x.order??0))-1,tasks:[],notes:'',createdAt:now()});toast('Proyecto añadido')}
+ if(k==='flTask'){const p=flCur();if(!p)return;flSaveNotes();flPut({...p,tasks:[...(p.tasks||[]),{id:gid(),t:v,done:false,createdAt:now()}]})}
+ render();const n=$('#'+i.id);n&&n.focus()});
+document.addEventListener('input',e=>{if(e.target.id==='flNotes'){clearTimeout(S.flnT);S.flnT=setTimeout(flSaveNotes,500)}});
+addEventListener('pagehide',flSaveNotes);document.addEventListener('visibilitychange',()=>{if(document.hidden)flSaveNotes()});
+
 /* =================== ARRANQUE =================== */
-function checkReady(){if(!S.ready&&COLS.every(c=>S.loaded[c])&&S.loaded._app){S.ready=true;clearTimeout(S.slowT);migrate();scheduleRender(true);if(window.NIDO_SHARE){loadShared(true);NIDO_SHARE.onIncoming(()=>loadShared(false))}}}
+function checkReady(){if(!S.ready&&COLS.every(c=>S.loaded[c])&&S.loaded._app){S.ready=true;clearTimeout(S.slowT);migrate();flLoad();scheduleRender(true);if(window.NIDO_SHARE){loadShared(true);NIDO_SHARE.onIncoming(()=>loadShared(false))}}}
 function subscribe(c){colRef(c).onSnapshot(snap=>{const m={};for(const d of snap.docs)m[d.id]={...d.data(),id:d.id};for(const op of Q.list)if(op.c===c){if(S.data[c][op.id])m[op.id]=S.data[c][op.id];else delete m[op.id]}S.data[c]=m;if(!snap.metadata.fromCache){S.loaded[c]=true;checkReady()}scheduleRender(true)},err=>{S.loaded[c]=true;checkReady();if(err&&err.code!=='revoked')toast('Problema de sincronización. Recarga NIDO.')})}
 (async()=>{
- S.view=['inicio','listas','notas','medidas','ajustes','calc','compras'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';applyTheme();
+ S.view=['inicio','listas','notas','medidas','ajustes','calc','compras','freelance'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';applyTheme();
  const C=window.claude;if(!C||!C.use){S.noCloud=true;render();return}
  render();
  const _w=C.use('db');await Promise.resolve(_w).catch(()=>null);

@@ -232,3 +232,16 @@ language sql security definer set search_path = public stable as $$
   where m.owner_id = auth.uid() or m.member_id = auth.uid(); $$;
 revoke all on function public.nido_space_people() from public, anon;  grant execute on function public.nido_space_people() to authenticated;
 do $$ begin begin alter publication supabase_realtime add table public.nido_members; exception when duplicate_object then null; end; end $$;
+
+-- ---------- Freelance: espacio privado (solo lo ve quien lo crea, nunca el NIDO compartido) ----------
+create table if not exists public.nido_private (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id text not null,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+alter table public.nido_private enable row level security;
+drop policy if exists "nido privado: solo yo" on public.nido_private;
+create policy "nido privado: solo yo" on public.nido_private for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
