@@ -117,6 +117,10 @@ body.writing .bar{display:none}
 .hdl .i{width:18px;height:18px}
 .fln{display:block;width:100%;min-height:150px;border:0;border-radius:18px;background:var(--sf);color:var(--ink);padding:14px 16px;font:inherit;font-size:16px;line-height:1.45;resize:vertical;outline:none}
 .flact{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+[data-dkind=grps].collapsed .grp>ul{display:none}[data-dkind=grps].collapsed .grp{padding-bottom:6px}
+.grp .sh{align-items:center;justify-content:flex-start;gap:8px}.grp .gh{margin-left:auto;height:36px}
+.grp.drag{position:relative;z-index:5;background:var(--pap);border-radius:16px;box-shadow:0 14px 30px rgb(36 29 33/.2)}
+.dragging>.grp:not(.drag){transition:transform .18s}
 .lrow.drag{position:relative;z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2)}
 [data-dkind] .lrow{transition:transform .18s}[data-dkind] .lrow.drag{transition:none}
 .tr.drag{z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2);transition:none}
@@ -475,10 +479,10 @@ function virtInfo(v){if(v==='@hoy')return{name:'Hoy',sub:'Cosas para hoy',pr:['#
 function specialCards(all){const pend=all.filter(t=>!t.done);return`<div class="spec">${['@hoy',...PEOPLE.map(p=>'@p:'+p.id)].map(v=>{const vi=virtInfo(v),n=pend.filter(vi.f).length;return`<button class="sc" style="${cv(vi.pr)}" data-a="openList" data-id="${v}"><span class="ini">${vi.ini}</span><b>${esc(vi.name)}</b><em>${n||'·'}</em></button>`}).join('')}</div>`}
 V.listas=()=>{const ls=lists(),all=tasks();
  if(S.ui.list&&S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);if(vi){const mine=all.filter(vi.f);const pend=mine.filter(t=>!t.done).sort(sortPend),done=all.filter(t=>t.done&&(vi.pid?(t.who||[]).includes(vi.pid):t.hoy)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,30);
-  const isH=S.ui.list==='@hoy',hoyTs=isH?[]:pend.filter(isHoy),rest=isH?pend:pend.filter(t=>!isHoy(t));const groups=lists().map(l=>[l,rest.filter(t=>t.cat===l.id).sort(isH?byHoyOrd:byOrder)]).filter(g=>g[1].length);
+  const isH=S.ui.list==='@hoy',hoyTs=isH?[]:pend.filter(isHoy),rest=isH?pend:pend.filter(t=>!isHoy(t));const go=(S.app.grpOrd||{})[S.ui.list]||[],gi=id=>{const k=go.indexOf(id);return k<0?999:k};const groups=lists().map((l,k)=>[l,rest.filter(t=>t.cat===l.id).sort(isH?byHoyOrd:byOrder),k]).filter(g=>g[1].length).sort((a,b)=>gi(a[0].id)-gi(b[0].id)||a[2]-b[2]);
   return`<section class="band" style="--b:${vi.pr[0]};--bf:${vi.pr[1]}">${backRow('closeList')}<h1>${esc(vi.name)}</h1><p class="sub">${pend.length} por hacer · ${esc(vi.sub)}</p>
   <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="Añadir a ${esc(vi.name)} (lista General)" autocomplete="off" enterkeyhint="done"></form>${S.ui.list==='@hoy'?addWhoHTML():''}</section>
-  <section class="pap">${groups.length||hoyTs.length?hoyBlock(hoyTs,{virt:true,tag:true})+groups.map(([l,ts])=>`<h2 class="sh"><span class="stag" style="${cv(lp(l))}">${esc(l.name)}</span><span style="color:var(--mut);font-size:13px">${ts.length}</span></h2><ul class="tl"${isH?' data-ofield="hoyOrder"':''}>${ts.map(t=>taskRow(t,{virt:true,inHoy:isH,drag:ts.length>1})).join('')}</ul>`).join(''):`<div class="hatch">${S.ui.list==='@hoy'?'Nada para hoy. Marca «Hoy» en cualquier tarea':'Nada asignado todavía'}</div>`}
+  <section class="pap">${groups.length||hoyTs.length?hoyBlock(hoyTs,{virt:true,tag:true})+`<div data-dkind="grps" data-v="${esc(S.ui.list)}">`+groups.map(([l,ts])=>`<div class="grp" data-id="${esc(l.id)}"><h2 class="sh"><span class="stag" style="${cv(lp(l))}">${esc(l.name)}</span><span style="color:var(--mut);font-size:13px">${ts.length}</span>${groups.length>1?`<span class="hdl gh" data-drag aria-label="Arrastrar para mover la lista entera">${ic('grip')}</span>`:''}</h2><ul class="tl"${isH?' data-ofield="hoyOrder"':''}>${ts.map(t=>taskRow(t,{virt:true,inHoy:isH,drag:ts.length>1})).join('')}</ul></div>`).join('')+'</div>':`<div class="hatch">${S.ui.list==='@hoy'?'Nada para hoy. Marca «Hoy» en cualquier tarea':'Nada asignado todavía'}</div>`}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Hechas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t,{virt:true})).join('')}</ul>`:''}`:''}</section>`}S.ui.list=null}
  if(S.ui.list&&S.data.taskcats[S.ui.list]&&!S.data.taskcats[S.ui.list].deleted){const l=S.data.taskcats[S.ui.list],pr=lp(l);const mine=all.filter(t=>t.cat===l.id);const pend=mine.filter(t=>!t.done).sort(byOrder),done=mine.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const shop=isShop(l);if(!S.ui.sec||(S.ui.sec!=='all'&&!secName(S.ui.sec)))S.ui.sec='all';let shopBody='';
@@ -504,11 +508,12 @@ function onTaskField(el){const li=el.closest('.tr');const id=li.dataset.id,f=el.
 function flushTaskEdit(){const li=$('.tr .te')?.closest('.tr');if(!li)return;clearTimeout(tfT);const o=S.data.tasks[li.dataset.id];if(!o)return;const ti=li.querySelector('[data-tf=title]').value.trim()||o.title,de=li.querySelector('[data-tf=desc]').value;if(o.title!==ti||(o.desc||'')!==de)put('tasks',{...o,title:ti,desc:de},{silent:true})}
 /* arrastrar para ordenar */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h)return;e.preventDefault();
+ const gul=h.closest('[data-dkind=grps]');if(gul&&h.classList.contains('gh')){const g=h.closest('.grp'),t0=g.getBoundingClientRect().top;gul.classList.add('collapsed');const t1=g.getBoundingClientRect().top;scrollBy(0,t1-t0)}
  const li=h.closest('[data-id]'),ul=li.parentElement,items=[...ul.children].filter(x=>x.dataset.id),idx=items.indexOf(li),hgt=items.length>1?Math.abs(items[1].offsetTop-items[0].offsetTop)||li.offsetHeight:li.offsetHeight,y0=e.clientY,fld=ul.dataset.ofield||'order',kind=ul.dataset.dkind||'tasks';let to=idx;
  li.classList.add('drag');ul.classList.add('dragging');h.setPointerCapture(e.pointerId);
  const mv=ev=>{const dy=ev.clientY-y0;li.style.transform=`translateY(${dy}px)`;to=Math.max(0,Math.min(items.length-1,idx+Math.round(dy/hgt)));items.forEach((it,i)=>{if(it===li)return;let s=0;if(idx<to&&i>idx&&i<=to)s=-hgt;if(idx>to&&i>=to&&i<idx)s=hgt;it.style.transform=s?`translateY(${s}px)`:''})};
  const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);items.forEach(it=>it.style.transform='');li.classList.remove('drag');ul.classList.remove('dragging');
-  if(to!==idx){const ids=items.map(i=>i.dataset.id);ids.splice(to,0,ids.splice(idx,1)[0]);if(kind==='secs'){const all=secs();saveApp({secs:ids.map(id=>all.find(x=>x.id===id)).filter(Boolean)});S.secDraw&&S.secDraw()}else ids.forEach((id,k)=>{const t=S.data.tasks[id];if(t&&t[fld]!==k)put('tasks',{...t,[fld]:k},{silent:true})});render()}};
+  ul.classList.remove('collapsed');if(to!==idx){const ids=items.map(i=>i.dataset.id);ids.splice(to,0,ids.splice(idx,1)[0]);if(kind==='grps'){saveApp({grpOrd:{...(S.app.grpOrd||{}),[ul.dataset.v]:ids}});render();const n=$(`.grp[data-id="${CSS.escape(li.dataset.id)}"]`);n&&n.scrollIntoView({block:'center'});return}if(kind==='secs'){const all=secs();saveApp({secs:ids.map(id=>all.find(x=>x.id===id)).filter(Boolean)});S.secDraw&&S.secDraw()}else ids.forEach((id,k)=>{const t=S.data.tasks[id];if(t&&t[fld]!==k)put('tasks',{...t,[fld]:k},{silent:true})});render()}};
  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
 
 /* =================== NOTAS =================== */
