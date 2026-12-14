@@ -236,7 +236,7 @@ body.writing .bar{display:none}
 .sheet .lsel{margin:0 -22px;padding:2px 22px}.sheet .lsel button{color:var(--ink)}.sheet .lsel button.on{color:var(--f)}
 .sheet .tog button{background:var(--sf2)}.sheet .tog button.on{background:var(--c)}.sheet .tog .hoyb.on{background:#e3b448}
 .fldd{width:100%;border:0;background:var(--sf2);color:var(--ink);border-radius:12px;padding:11px 13px;font:500 16px var(--ft);outline:none;resize:none;field-sizing:content;color-scheme:dark}
-.addwho{margin-top:10px;align-items:center}.addwho .awl{font-size:13px;font-weight:700;color:var(--mut);margin-right:2px}
+.addwho{margin-top:10px;align-items:center}.cap+.addwho{margin-top:12px}.addwho .awl{font-size:13px;font-weight:700;color:var(--mut);margin-right:2px}
 .band .addwho button{background:var(--sf2);color:var(--ink)}.band .addwho button.on{background:var(--c);color:var(--f)}
 /* calculadora */
 .calc{background:var(--dark);border-radius:26px;padding:14px;color:#f4ece1}
@@ -408,8 +408,8 @@ const photosHTML=(ph,id)=>`<div class="photos">${(ph||[]).map(p=>`<div class="ph
 
 /* ---------- captura rápida ---------- */
 function dest(){const d=lsGet('nido_dest','');return d==='note'||(S.data.taskcats[d]&&!S.data.taskcats[d].deleted)?d:defList()}
-function captureHTML(auto){const d=dest();return`<form class="cap" data-form="cap"><input name="q" placeholder="¿Qué tienes en mente?" autocomplete="off" enterkeyhint="done" ${auto?'autofocus':''}><button class="capgo" aria-label="Guardar">${ic('arrow')}</button></form>
- <div class="dest">${lists().map(l=>`<button type="button" class="${d===l.id?'on':''}" style="${cv(lp(l))}" data-a="dest" data-v="${esc(l.id)}"><span class="dd"></span>${esc(l.name)}</button>`).join('')}<button type="button" class="${d==='note'?'on':''}" style="--c:#f4ece1;--f:#241d21" data-a="dest" data-v="note">${ic('note')}Nota</button></div>${addWhoHTML()}`}
+function captureHTML(auto){const d=dest();return`<form class="cap" data-form="cap"><input name="q" placeholder="¿Qué tienes en mente?" autocomplete="off" enterkeyhint="done" ${auto?'autofocus':''}><button class="capgo" aria-label="Guardar">${ic('arrow')}</button></form>${addWhoHTML()}
+ <div class="dest">${lists().map(l=>`<button type="button" class="${d===l.id?'on':''}" style="${cv(lp(l))}" data-a="dest" data-v="${esc(l.id)}"><span class="dd"></span>${esc(l.name)}</button>`).join('')}<button type="button" class="${d==='note'?'on':''}" style="--c:#f4ece1;--f:#241d21" data-a="dest" data-v="note">${ic('note')}Nota</button></div>`}
 function capture(form){const inp=form.querySelector('input');const t=inp.value.trim();if(!t)return;const d=dest();
  if(d==='note'){put('notes',{id:gid(),title:'',html:`<p>${esc(t)}</p>`,text:t,folder:'',tags:[]});toast('Nota guardada')}
  else{if(!d){toast('Primero pulsa «Empezar» para crear tus listas');return}addTask(d,t);toast(`Añadido a ${S.data.taskcats[d].name}`)}
