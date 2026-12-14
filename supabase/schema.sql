@@ -167,3 +167,68 @@ create policy "nido fotos: ver" on storage.objects
     (storage.foldername(name))[1] = auth.uid()::text
     or exists (select 1 from public.nido_note_shares s
                where s.recipient_id = auth.uid() and s.owner_id::text = (storage.foldername(name))[1])));
+
+-- =====================================================================
+-- 6. NIDO compartido: varias cuentas usando el mismo NIDO
+-- (Dani invita a Elena desde Ajustes y los dos ven y editan lo mismo)
+-- =====================================================================
+create table if not exists public.nido_members (
+  owner_id   uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  member_id  uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, member_id)
+);
+create unique index if not exists nido_members_one_space on public.nido_members (member_id);
+alter table public.nido_members enable row level security;
+drop policy if exists "nido miembros: ver" on public.nido_members;
+create policy "nido miembros: ver" on public.nido_members for select using (owner_id = auth.uid() or member_id = auth.uid());
+drop policy if exists "nido miembros: invitar" on public.nido_members;
+create policy "nido miembros: invitar" on public.nido_members for insert with check (owner_id = auth.uid() and member_id <> auth.uid());
+drop policy if exists "nido miembros: quitar" on public.nido_members;
+create policy "nido miembros: quitar" on public.nido_members for delete using (owner_id = auth.uid() or member_id = auth.uid());
+
+create or replace function public.nido_can(owner uuid) returns boolean language sql security definer set search_path = public stable as $$
+  select owner = auth.uid() or exists (select 1 from public.nido_members m where m.owner_id = owner and m.member_id = auth.uid()); $$;
+create or replace function public.nido_can_text(owner text) returns boolean language sql security definer set search_path = public stable as $$
+  select owner = auth.uid()::text or exists (select 1 from public.nido_members m where m.owner_id::text = owner and m.member_id = auth.uid()); $$;
+revoke all on function public.nido_can(uuid) from public, anon;  grant execute on function public.nido_can(uuid) to authenticated;
+revoke all on function public.nido_can_text(text) from public, anon;  grant execute on function public.nido_can_text(text) to authenticated;
+
+drop policy if exists "nido items: ver lo propio o compartido" on public.nido_items;
+create policy "nido items: ver lo propio o compartido" on public.nido_items for select using (
+  public.nido_can(user_id) or (col = 'notes' and exists (select 1 from public.nido_note_shares s
+    where s.owner_id = nido_items.user_id and s.note_id = nido_items.id and s.recipient_id = auth.uid())));
+drop policy if exists "nido items: crear lo propio" on public.nido_items;
+create policy "nido items: crear lo propio" on public.nido_items for insert with check (public.nido_can(user_id));
+drop policy if exists "nido items: editar lo propio" on public.nido_items;
+create policy "nido items: editar lo propio" on public.nido_items for update using (public.nido_can(user_id)) with check (public.nido_can(user_id));
+drop policy if exists "nido items: borrar lo propio" on public.nido_items;
+create policy "nido items: borrar lo propio" on public.nido_items for delete using (public.nido_can(user_id));
+
+drop policy if exists "nido compartir: crear mis notas" on public.nido_note_shares;
+create policy "nido compartir: crear mis notas" on public.nido_note_shares for insert with check (
+  public.nido_can(owner_id) and recipient_id <> auth.uid()
+  and exists (select 1 from public.nido_items i where i.user_id = owner_id and i.col = 'notes' and i.id = note_id));
+drop policy if exists "nido compartir: ver" on public.nido_note_shares;
+create policy "nido compartir: ver" on public.nido_note_shares for select using (public.nido_can(owner_id) or recipient_id = auth.uid());
+drop policy if exists "nido compartir: quitar" on public.nido_note_shares;
+create policy "nido compartir: quitar" on public.nido_note_shares for delete using (public.nido_can(owner_id) or recipient_id = auth.uid());
+
+drop policy if exists "nido fotos: subir las mías" on storage.objects;
+create policy "nido fotos: subir las mías" on storage.objects for insert to authenticated
+  with check (bucket_id = 'nido-photos' and public.nido_can_text((storage.foldername(name))[1]));
+drop policy if exists "nido fotos: borrar las mías" on storage.objects;
+create policy "nido fotos: borrar las mías" on storage.objects for delete to authenticated
+  using (bucket_id = 'nido-photos' and public.nido_can_text((storage.foldername(name))[1]));
+drop policy if exists "nido fotos: ver" on storage.objects;
+create policy "nido fotos: ver" on storage.objects for select to authenticated
+  using (bucket_id = 'nido-photos' and (public.nido_can_text((storage.foldername(name))[1])
+    or exists (select 1 from public.nido_note_shares s where s.recipient_id = auth.uid() and s.owner_id::text = (storage.foldername(name))[1])));
+
+create or replace function public.nido_space_people() returns table (id uuid, name text, email text, role text)
+language sql security definer set search_path = public stable as $$
+  select p.id, p.name, p.email, case when m.owner_id = p.id then 'owner' else 'member' end
+  from public.nido_members m join public.nido_profiles p on p.id in (m.owner_id, m.member_id)
+  where m.owner_id = auth.uid() or m.member_id = auth.uid(); $$;
+revoke all on function public.nido_space_people() from public, anon;  grant execute on function public.nido_space_people() to authenticated;
+do $$ begin begin alter publication supabase_realtime add table public.nido_members; exception when duplicate_object then null; end; end $$;

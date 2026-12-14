@@ -612,6 +612,7 @@ V.ajustes=()=>{const del=[];COLS.forEach(c=>Object.values(S.data[c]).forEach(o=>
  <section><h2>Copia de seguridad</h2><p>Todo se guarda solo en tu nube. Si quieres, descarga además una copia completa.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="exportData">${ic('dl')}Descargar copia</button><label class="btn">${ic('ul')}Restaurar<input type="file" accept="application/json,.json" id="importFile" hidden></label></div></section>
  <section><h2>Papelera</h2>${del.length?`<ul class="trash">${del.slice(0,50).map(({c,o})=>`<li><span><b>${esc(itemName(c,o))}</b> · ${TYPE[c]}</span><button class="btn sm" data-a="restore" data-c="${c}" data-id="${esc(o.id)}">Restaurar</button><button class="ib" data-a="purge" data-c="${c}" data-id="${esc(o.id)}" aria-label="Borrar para siempre">${ic('x')}</button></li>`).join('')}</ul><div style="margin-top:12px"><button class="btn danger sm" data-a="emptyTrash">Vaciar papelera</button></div>`:`<p style="margin:0">Vacía.</p>`}</section>
  ${demo?`<section><h2>Ejemplos</h2><p>Hay ${demo} elementos de ejemplo.</p><button class="btn" data-a="rmDemo">Eliminar ejemplos</button></section>`:''}
+ ${window.NIDO_SPACE?`<section><h2>NIDO compartido</h2><div id="spaceBox"><p>Cargando…</p></div></section>`:''}
  <section><h2>Tu cuenta</h2><p>${esc((window.NIDO_AUTH||{}).name||'')} · ${esc((window.NIDO_AUTH||{}).email||'')}</p><p style="margin-top:-6px">Tus datos son privados. Solo otra persona ve una nota si tú se la compartes.</p><button class="btn" data-a="signOut">Cerrar sesión</button></section></div></section>`};
 
 /* =================== DATOS: inicio y migración =================== */
@@ -664,6 +665,13 @@ function ntSave(more){ntRead();const n=S.nt;if(!n.title){$('#ntTitle')?.focus();
  toast('Añadido a '+S.data.taskcats[n.cat].name+(n.sec&&isShop(S.data.taskcats[n.cat])?' · '+secName(n.sec):''));
  if(more){n.title='';n.desc='';const i=$('#ntTitle');i.value='';$('#ntDesc').value='';i.focus()}else closeSheet()}
 
+async function drawSpace(){const box=$('#spaceBox');if(!box||!window.NIDO_SPACE)return;let ppl=[];try{ppl=await NIDO_SPACE.people()}catch{}const me=(window.NIDO_AUTH||{}).email;
+ if(!NIDO_SPACE.isOwner){const o=ppl.find(p=>p.role==='owner');box.innerHTML=`<p>Estás usando el NIDO de <b>${esc(o?o.name:'otra persona')}</b>: los dos veis y editáis lo mismo.</p><button class="btn" data-a="leaveSpace">Salir del NIDO compartido</button>`;return}
+ const mem=ppl.filter(p=>p.role==='member');
+ box.innerHTML=`<p>${mem.length?'Estas personas ven y editan tu NIDO en su móvil:':'Añade a alguien con su email y verá y editará tu mismo NIDO en su móvil.'}</p>${mem.map(p=>`<div class="lrow" style="background:var(--pap)"><span class="ini" style="--c:#f0702a;--f:#241d21">${ini(p.name)}</span><span style="flex:1;font-weight:600">${esc(p.name)}<small style="display:block;color:var(--mut);font-weight:500">${esc(p.email)}</small></span><button class="ib" data-a="rmMember" data-id="${esc(p.id)}" aria-label="Quitar">${ic('x')}</button></div>`).join('')}
+ <form class="add" data-form="invite" style="background:var(--pap);margin-top:8px">${ic('plus')}<input id="invEmail" type="email" placeholder="Email de la persona" autocomplete="email" enterkeyhint="send"></form><p id="invMsg" style="margin:6px 2px 0;font-size:13.5px"></p>`}
+AFTER.ajustes=()=>drawSpace();
+
 /* =================== ACCIONES =================== */
 const A={
  go:el=>go(el.dataset.v),search:()=>openSearch(),closeSheet:()=>closeSheet(),lightbox:el=>lightbox(el.currentSrc||el.src||el.dataset.src),
@@ -701,6 +709,8 @@ const A={
  addSec:async()=>{const n=await askText('Nueva sección','');if(!n)return;const x={id:gid(),name:n};saveApp({secs:[...secs(),x]});S.ui.sec=x.id;render()},
  editSecs:()=>openSecs(),
  delSec:async el=>{const id=el.dataset.id,x=secs().find(y=>y.id===id);const n=tasks().filter(t=>t.sec===id).length;if(!await ask(`¿Eliminar la sección «${x.name}»?${n?` Sus ${n} artículos quedarán sin sección.`:''}`))return;tasks().filter(t=>t.sec===id).forEach(t=>patch('tasks',t.id,{sec:''},{silent:true}));saveApp({secs:secs().filter(y=>y.id!==id)});if(S.ui.sec===id)S.ui.sec='all';S.secDraw&&S.secDraw();render()},
+ rmMember:async el=>{if(!await ask('¿Dejar de compartir tu NIDO con esta persona?','Quitar'))return;await NIDO_SPACE.remove(el.dataset.id);drawSpace()},
+ leaveSpace:async()=>{if(await ask('¿Salir del NIDO compartido? Volverás a tu NIDO propio.','Salir',false))NIDO_SPACE.leave()},
  newNote:()=>newNote(),
  shareNote:()=>openShare(),
  unshare:async el=>{await NIDO_SHARE.remove(S.shareNote,el.dataset.r);toast('Ya no está compartida con esa persona');S.shareDraw&&S.shareDraw()},
@@ -735,6 +745,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');i
  if(k==='cap')capture(f);
  if(k==='nt')ntSave(false);
  if(k==='share')doShare();
+ if(k==='invite'){const i=$('#invEmail'),m=$('#invMsg');if(!i.value.trim())return;m.textContent='Añadiendo…';NIDO_SPACE.invite(i.value.trim()).then(p=>{toast(p.name+' ya comparte tu NIDO');drawSpace()}).catch(er=>{m.textContent=er.message})}
  if(k==='add'){const i=$('#addIn'),t=i.value.trim();if(!t)return;if(S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);const o=addTask(defList(),t);patch('tasks',o.id,S.ui.list==='@hoy'?{hoy:true}:{who:[vi.pid]})}else{const l=S.data.taskcats[S.ui.list];addTask(S.ui.list,t,l&&isShop(l)&&S.ui.sec!=='all'&&S.ui.sec?S.ui.sec:'')}i.value='';i.focus()}
  if(k==='newSec'){const i=$('#newSecIn'),n=i.value.trim();if(!n)return;saveApp({secs:[...secs(),{id:gid(),name:n}]});S.secDraw&&S.secDraw();render();setTimeout(()=>$('#newSecIn')?.focus(),30)}
  if(k==='newList'){const i=$('#newListIn'),n=i.value.trim();if(!n)return;const ls=lists();put('taskcats',{id:gid(),name:n,order:ls.length?Math.max(...ls.map(l=>l.order??0))+1:0,color:LCOL[ls.length%LCOL.length]});requestAnimationFrame(()=>$('#newListIn')?.focus())}});

@@ -177,28 +177,28 @@
   };
 
   /* ---------- notas compartidas ---------- */
-  function makeShare(uid) {
+  function makeShare(uid, owner) {
     let people = {};
     const loadPeople = async () => { try { const { data } = await sb.rpc('nido_share_people'); (data || []).forEach(p => people[p.id] = p); } catch { } return people; };
     const api = {
       people: () => people,
       async forNote(noteId) {
-        const { data, error } = await sb.from('nido_note_shares').select('recipient_id,created_at,seen_at').eq('owner_id', uid).eq('note_id', noteId);
+        const { data, error } = await sb.from('nido_note_shares').select('recipient_id,created_at,seen_at').eq('owner_id', owner).eq('note_id', noteId);
         if (error) throw error; await loadPeople(); return data || [];
       },
       async add(noteId, email) {
         const { data, error } = await sb.rpc('nido_find_profile', { p_email: email });
         if (error) throw new Error('No se pudo buscar.');
         const p = (data || [])[0]; if (!p) throw new Error('No hay ninguna cuenta de NIDO con ese email. Pídele que se registre primero.');
-        const r = await sb.from('nido_note_shares').upsert({ owner_id: uid, note_id: noteId, recipient_id: p.id }, { onConflict: 'owner_id,note_id,recipient_id' });
+        const r = await sb.from('nido_note_shares').upsert({ owner_id: owner, note_id: noteId, recipient_id: p.id }, { onConflict: 'owner_id,note_id,recipient_id' });
         if (r.error) throw new Error('No se pudo compartir. Comprueba que la nota se ha guardado.');
         people[p.id] = p; return p;
       },
-      async remove(noteId, recipientId) { await sb.from('nido_note_shares').delete().match({ owner_id: uid, note_id: noteId, recipient_id: recipientId }); },
+      async remove(noteId, recipientId) { await sb.from('nido_note_shares').delete().match({ owner_id: owner, note_id: noteId, recipient_id: recipientId }); },
       async incoming() {
         const [{ data: sh }, { data: notes }] = await Promise.all([
           sb.from('nido_note_shares').select('owner_id,note_id,created_at,seen_at').eq('recipient_id', uid),
-          sb.from('nido_items').select('user_id,id,data,updated_at').eq('col', 'notes').neq('user_id', uid)]);
+          sb.from('nido_items').select('user_id,id,data,updated_at').eq('col', 'notes').neq('user_id', owner)]);
         await loadPeople();
         const byKey = {}; (notes || []).forEach(n => byKey[n.user_id + '/' + n.id] = n);
         return (sh || []).map(s => { const n = byKey[s.owner_id + '/' + s.note_id]; return n && !n.data.deleted ? { ...n.data, id: s.note_id, owner: s.owner_id, from: (people[s.owner_id] || {}).name || 'Alguien', sharedAt: s.created_at, seen: !!s.seen_at } : null; }).filter(Boolean);
@@ -223,10 +223,32 @@
         const user = session ? session.user : await authScreen();
         sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
         const uid = user.id;
+        // ¿Pertenece a un NIDO compartido? Entonces usa los datos de ese espacio.
+        let owner = uid;
+        try {
+          const { data: mem, error } = await sb.from('nido_members').select('owner_id').eq('member_id', uid).maybeSingle();
+          if (error) throw error;
+          owner = mem ? mem.owner_id : uid; try { localStorage.setItem('nido_space_' + uid, owner); } catch { }
+        } catch { try { owner = localStorage.getItem('nido_space_' + uid) || uid; } catch { } }
+        window.NIDO_SPACE = {
+          isOwner: owner === uid,
+          async people() { const { data } = await sb.rpc('nido_space_people'); return data || []; },
+          async invite(email) {
+            const { data, error } = await sb.rpc('nido_find_profile', { p_email: email });
+            if (error) throw new Error('No se pudo buscar.');
+            const p = (data || [])[0]; if (!p) throw new Error('No hay ninguna cuenta de NIDO con ese email. Pídele que la cree primero.');
+            const r = await sb.from('nido_members').insert({ owner_id: uid, member_id: p.id });
+            if (r.error) throw new Error(/duplicate|unique/i.test(r.error.message) ? 'Esa persona ya está en un NIDO compartido.' : 'No se pudo añadir.');
+            return p;
+          },
+          async remove(memberId) { await sb.from('nido_members').delete().match({ owner_id: uid, member_id: memberId }); },
+          async leave() { await sb.from('nido_members').delete().match({ owner_id: owner, member_id: uid }); try { localStorage.removeItem('nido_space_' + uid); } catch { } location.reload(); }
+        };
+        sb.channel('members-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'nido_members', filter: 'member_id=eq.' + uid }, () => setTimeout(() => location.reload(), 400)).subscribe();
         const name = (user.user_metadata && user.user_metadata.name) || (user.email || '').split('@')[0];
-        window.NIDO_AUTH = { email: user.email, name, signOut: async () => { try { localStorage.removeItem('nido_cache_' + uid); } catch { } await sb.auth.signOut(); location.reload(); } };
-        window.NIDO_SHARE = makeShare(uid);
-        return { db: makeDb(uid), user: { id: async () => uid, isOwner: async () => true }, assets: makeAssets(uid), downloads };
+        window.NIDO_AUTH = { email: user.email, name, signOut: async () => { try { localStorage.removeItem('nido_cache_' + owner); } catch { } await sb.auth.signOut(); location.reload(); } };
+        window.NIDO_SHARE = makeShare(uid, owner);
+        return { db: makeDb(owner), user: { id: async () => owner, isOwner: async () => owner === uid }, assets: makeAssets(owner), downloads };
       })();
       return ready.then(c => c ? c[name] ?? null : null);
     }
