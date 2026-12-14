@@ -115,6 +115,8 @@ body.writing .bar{display:none}
 .over{color:var(--red)}.tod{color:var(--tc)}
 .hdl{width:40px;height:44px;display:grid;place-items:center;color:var(--mut);opacity:.5;touch-action:none;cursor:grab;flex:none}
 .hdl .i{width:18px;height:18px}
+.lrow.drag{position:relative;z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2)}
+[data-dkind] .lrow{transition:transform .18s}[data-dkind] .lrow.drag{transition:none}
 .tr.drag{z-index:5;box-shadow:0 14px 30px rgb(36 29 33/.2);transition:none}
 .tl.dragging .tr:not(.drag){transition:transform .18s}
 .te{padding:0 14px 14px 50px;display:flex;flex-direction:column;gap:9px;animation:open .2s ease}
@@ -379,7 +381,7 @@ function render(){
  if(S.noCloud){$('#main').innerHTML=`<section class="band">${topRow()}<h1>NIDO</h1></section><section class="pap"><div class="hatch" style="text-align:left"><b>No se puede conectar con tu espacio</b><p style="color:var(--mut);margin:6px 0 0">Revisa tu conexión y que config.js tenga los datos de Supabase.</p></div></section>`;syncUI();return}
  const html=(V[S.view]||V.inicio)(),key=S.view+'|'+(S.ui.list||''),a=document.activeElement;
  if(a&&S.lastKey===key&&a.matches('#addIn,.band .cap input')&&$('#main .pap')){const tmp=document.createElement('div');tmp.innerHTML=html;for(const sel of['.pap','.band .sub','.band .secs','.band .dest:not(.secs)']){const n=tmp.querySelector(sel),o=$('#main '+sel);if(n&&o)o.replaceWith(n)}AFTER[S.view]&&AFTER[S.view]();syncUI();return}
- S.lastKey=key;$('#main').innerHTML=html;
+ S.lastKey=key;const sy=scrollY;$('#main').innerHTML=html;if(sy&&scrollY!==sy)scrollTo(0,sy);
  AFTER[S.view]&&AFTER[S.view]();syncUI()}
 const V={},AFTER={};
 const comprasId=()=>(lists().find(isShop)||{}).id;
@@ -423,7 +425,7 @@ const backRow=(a,extra='')=>`<div class="top"><button class="ib" data-a="${a}" a
 function greet(){const h=new Date().getHours();return h<6?'Buenas noches':h<13?'Buenos días':h<20?'Buenas tardes':'Buenas noches'}
 const sortPend=(a,b)=>(a.due||'~')<(b.due||'~')?-1:(a.due||'~')>(b.due||'~')?1:(b.createdAt||0)-(a.createdAt||0);
 function wallet(ls,pend){return`<div class="wallet">${ls.map(l=>{const n=pend.filter(t=>t.cat===l.id).length;return`<button class="wcard" style="${cv(lp(l))}" data-a="openList" data-id="${esc(l.id)}"><span class="ini">${ini(l.name)}</span><small>${n?n+(n>1?' pendientes':' pendiente'):'Al día'}</small><b>${esc(l.name)}</b><em>${n||''}</em></button>`}).join('')}</div>`}
-V.inicio=()=>{const ls=lists(),pend=tasks().filter(t=>!t.done).sort(sortPend),notes=L('notes').sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6);
+V.inicio=()=>{const ls=lists(),pend=tasks().filter(t=>!t.done).sort((a,b)=>hoyFirst(a,b)||sortPend(a,b)),notes=L('notes').sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,6);
  const welcome=S.ready&&!ls.length&&!S.app.setup?`<section class="welcome"><h2>Bienvenida a NIDO</h2><p>Crearé tus listas: Bahay Lia, Bahay Kali, Casa Lola, General, Eric y Compras.</p><button class="btn pri" data-a="setup">Empezar</button></section>`:'';
  return`<section class="band">${topRow()}<h1>${greet()}</h1><p class="sub">${pend.length?`Tienes ${pend.length} ${pend.length>1?'cosas pendientes':'cosa pendiente'}`:'Todo al día'}</p>${captureHTML()}</section>
  <section class="pap">${welcome}
@@ -434,7 +436,7 @@ V.inicio=()=>{const ls=lists(),pend=tasks().filter(t=>!t.done).sort(sortPend),no
 
 /* =================== LISTAS =================== */
 function taskRow(t,o={}){const open=S.ui.open===t.id&&!o.home,l=listOf(t),dl=t.due&&!t.done?dueLbl(t.due):null;
- const meta=[whoHTML(t)&&!open?`<span class="whos">${whoHTML(t)}</span>`:'',t.hoy&&!t.done&&!open&&!o.inHoy?`<span class="tod">${ic('sun')}Hoy</span>`:'',o.home&&l?`<span class="tag" style="${cv(lp(l))}">${esc(l.name)}</span>`:'',dl?`<span class="${dl[0]}">${ic('cal')}${dl[1]}</span>`:'',t.desc&&!open?`<span>${ic('desc')}</span>`:'',t.photos?.length&&!open?`<span>${ic('image')}${t.photos.length}</span>`:''].join('');
+ const meta=[whoHTML(t)&&!open?`<span class="whos">${whoHTML(t)}</span>`:'',t.hoy&&!t.done&&!open&&!o.inHoy?`<span class="tod">${ic('sun')}Hoy</span>`:'',(o.home||o.tag)&&l?`<span class="tag" style="${cv(lp(l))}">${esc(l.name)}</span>`:'',dl?`<span class="${dl[0]}">${ic('cal')}${dl[1]}</span>`:'',t.desc&&!open?`<span>${ic('desc')}</span>`:'',t.photos?.length&&!open?`<span>${ic('image')}${t.photos.length}</span>`:''].join('');
  return`<li class="tr ${t.done?'done':''}" data-id="${esc(t.id)}"><div class="trh"><button class="ck" data-a="toggle" data-id="${esc(t.id)}" aria-label="${t.done?'Desmarcar':'Completar'}"><i>${ic('check')}</i></button><button class="tm" data-a="${o.home&&!o.virt?'openTaskHome':'expand'}" data-id="${esc(t.id)}"><span class="tt">${esc(t.title)}</span><span class="tmeta">${meta}</span></button>${o.drag&&!open?`<span class="hdl" data-drag aria-label="Arrastrar para ordenar">${ic('grip')}</span>`:''}</div>${open?taskEditor(t):''}</li>`}
 const PEOPLE=[{id:'dani',n:'Dani',c:'#4b607f',f:'#f4ece1'},{id:'eric',n:'Eric',c:'#8f9b72',f:'#241d21'},{id:'elena',n:'Elena',c:'#f0702a',f:'#241d21'}];
 const PORD={dani:0,eric:1,elena:2};
@@ -445,6 +447,9 @@ let ADDWHO=[];
 const addWhoHTML=()=>`<div class="tog addwho"><span class="awl">Para:</span>${PEOPLE.map(p=>`<button type="button" class="${ADDWHO.includes(p.id)?'on':''}" style="--c:${p.c};--f:${p.f}" data-a="addWho" data-p="${p.id}"><span class="dd"></span>${p.n}</button>`).join('')}</div>`;
 const person=id=>PEOPLE.find(p=>p.id===id);
 const isHoy=t=>!t.done&&(t.hoy||(t.due&&t.due<=today()));
+const hoyFirst=(a,b)=>(isHoy(b)?1:0)-(isHoy(a)?1:0);
+const byHoyOrd=(a,b)=>(a.hoyOrder??a.order??0)-(b.hoyOrder??b.order??0)||byOrder(a,b);
+function hoyBlock(ts,o={}){if(!ts.length)return'';ts=[...ts].sort(byHoyOrd);return`<h2 class="sh"><span class="stag" style="${cv(['#e3b448','#241d21'])}">Hoy</span><span style="color:var(--mut);font-size:13px">${ts.length}</span></h2><ul class="tl" data-ofield="hoyOrder">${ts.map(t=>taskRow(t,{...o,inHoy:true,drag:ts.length>1})).join('')}</ul>`}
 const whoHTML=t=>whoOrdered(t).map(person).filter(Boolean).map(p=>`<span class="who" style="--c:${p.c};--f:${p.f}">${p.n}</span>`).join('');
 function chooserHTML(t){return`<div class="tog"><button type="button" class="hoyb ${t.hoy?'on':''}" data-a="tHoy" data-id="${esc(t.id)}">${ic('sun')}Hoy</button>${PEOPLE.map(p=>`<button type="button" class="${(t.who||[]).includes(p.id)?'on':''}" style="--c:${p.c};--f:${p.f}" data-a="tWho" data-id="${esc(t.id)}" data-p="${p.id}"><span class="dd"></span>${p.n}</button>`).join('')}</div>`}
 const SECDEF=[['sec-hardware','Hardware'],['sec-green','Green market'],['sec-abot','Abot Kaya'],['sec-prince','Prince'],['sec-charcu','Charcutería'],['sec-pan','Panadería']];
@@ -454,7 +459,7 @@ const sp=id=>{const i=Math.max(0,secs().findIndex(x=>x.id===id));return SPAL[i%S
 const secName=id=>(secs().find(x=>x.id===id)||{}).name||'';
 const isShop=l=>!!l&&(l.id==='list-compras'||norm(l.name)==='compras');
 function askText(title,val=''){return new Promise(res=>{const d=$('#dialog');d.innerHTML=`<div class="mbg" data-r="0"></div><form class="dlg"><p><b>${esc(title)}</b></p><input id="dlgIn" class="fld" value="${esc(val)}" autocomplete="off" style="width:100%;border:0;background:var(--pap);border-radius:12px;padding:12px;font-size:16px;margin-bottom:16px;outline:none"><div class="row"><button type="button" class="btn ghost" data-r="0">Cancelar</button><button class="btn pri">Guardar</button></div></form>`;d.hidden=false;const inp=$('#dlgIn');inp.focus();const done=v=>{d.hidden=true;d.innerHTML='';res(v)};d.querySelector('form').onsubmit=e=>{e.preventDefault();done(inp.value.trim()||null)};d.onclick=e=>{if(e.target.closest('[data-r]'))done(null)}})}
-function openSecs(){const draw=()=>`<h2 style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0 0 12px">Secciones de Compras</h2>${secs().map(x=>`<div class="lrow" style="background:var(--sf)"><span class="ini" style="${cv(sp(x.id))}">${ini(x.name)}</span><input data-sec="${esc(x.id)}" value="${esc(x.name)}" style="background:transparent;color:var(--ink)" aria-label="Nombre"><button class="ib" data-a="delSec" data-id="${esc(x.id)}" aria-label="Eliminar">${ic('trash')}</button></div>`).join('')}<form class="add" data-form="newSec" style="margin-top:10px">${ic('plus')}<input id="newSecIn" placeholder="Nueva sección (tienda o tipo)" autocomplete="off" enterkeyhint="done"></form>`;S.secDraw=()=>{const sh=$('#modal .sheet');if(sh)sh.innerHTML=draw()};openSheet(draw())}
+function openSecs(){const draw=()=>`<h2 style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0 0 12px">Secciones de Compras</h2><div data-dkind="secs">${secs().map(x=>`<div class="lrow" data-id="${esc(x.id)}" style="background:var(--sf)"><span class="hdl" data-drag aria-label="Arrastrar para ordenar" style="width:28px;margin-right:-6px">${ic('grip')}</span><span class="ini" style="${cv(sp(x.id))}">${ini(x.name)}</span><input data-sec="${esc(x.id)}" value="${esc(x.name)}" style="background:transparent;color:var(--ink)" aria-label="Nombre"><button class="ib" data-a="delSec" data-id="${esc(x.id)}" aria-label="Eliminar">${ic('trash')}</button></div>`).join('')}</div><form class="add" data-form="newSec" style="margin-top:10px">${ic('plus')}<input id="newSecIn" placeholder="Nueva sección (tienda o tipo)" autocomplete="off" enterkeyhint="done"></form>`;S.secDraw=()=>{const sh=$('#modal .sheet');if(sh)sh.innerHTML=draw()};openSheet(draw())}
 function taskEditor(t){return`<div class="te"><input class="ti" data-tf="title" value="${esc(t.title)}" aria-label="Nombre" autocomplete="off">
  ${chooserHTML(t)}
  <div class="lsel" role="radiogroup" aria-label="Lista">${lists().map(l=>{const pr=lp(l);return`<button type="button" role="radio" aria-checked="${l.id===t.cat}" class="${l.id===t.cat?'on':''}" style="${cv(pr)}" data-a="tCat" data-id="${esc(t.id)}" data-v="${esc(l.id)}"><span class="sq">${ini(l.name)}</span>${esc(l.name)}</button>`}).join('')}</div>
@@ -467,20 +472,20 @@ function virtInfo(v){if(v==='@hoy')return{name:'Hoy',sub:'Cosas para hoy',pr:['#
 function specialCards(all){const pend=all.filter(t=>!t.done);return`<div class="spec">${['@hoy',...PEOPLE.map(p=>'@p:'+p.id)].map(v=>{const vi=virtInfo(v),n=pend.filter(vi.f).length;return`<button class="sc" style="${cv(vi.pr)}" data-a="openList" data-id="${v}"><span class="ini">${vi.ini}</span><b>${esc(vi.name)}</b><em>${n||'·'}</em></button>`}).join('')}</div>`}
 V.listas=()=>{const ls=lists(),all=tasks();
  if(S.ui.list&&S.ui.list[0]==='@'){const vi=virtInfo(S.ui.list);if(vi){const mine=all.filter(vi.f);const pend=mine.filter(t=>!t.done).sort(sortPend),done=all.filter(t=>t.done&&(vi.pid?(t.who||[]).includes(vi.pid):t.hoy)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,30);
-  const groups=lists().map(l=>[l,pend.filter(t=>t.cat===l.id).sort(byPerson)]).filter(g=>g[1].length);
+  const isH=S.ui.list==='@hoy',hoyTs=isH?[]:pend.filter(isHoy),rest=isH?pend:pend.filter(t=>!isHoy(t));const groups=lists().map(l=>[l,rest.filter(t=>t.cat===l.id).sort(isH?byHoyOrd:byOrder)]).filter(g=>g[1].length);
   return`<section class="band" style="--b:${vi.pr[0]};--bf:${vi.pr[1]}">${backRow('closeList')}<h1>${esc(vi.name)}</h1><p class="sub">${pend.length} por hacer · ${esc(vi.sub)}</p>
   <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="Añadir a ${esc(vi.name)} (lista General)" autocomplete="off" enterkeyhint="done"></form>${S.ui.list==='@hoy'?addWhoHTML():''}</section>
-  <section class="pap">${groups.length?groups.map(([l,ts])=>`<h2 class="sh"><span class="stag" style="${cv(lp(l))}">${esc(l.name)}</span><span style="color:var(--mut);font-size:13px">${ts.length}</span></h2><ul class="tl">${ts.map(t=>taskRow(t,{virt:true,inHoy:S.ui.list==='@hoy'})).join('')}</ul>`).join(''):`<div class="hatch">${S.ui.list==='@hoy'?'Nada para hoy. Marca «Hoy» en cualquier tarea':'Nada asignado todavía'}</div>`}
+  <section class="pap">${groups.length||hoyTs.length?hoyBlock(hoyTs,{virt:true,tag:true})+groups.map(([l,ts])=>`<h2 class="sh"><span class="stag" style="${cv(lp(l))}">${esc(l.name)}</span><span style="color:var(--mut);font-size:13px">${ts.length}</span></h2><ul class="tl"${isH?' data-ofield="hoyOrder"':''}>${ts.map(t=>taskRow(t,{virt:true,inHoy:isH,drag:ts.length>1})).join('')}</ul>`).join(''):`<div class="hatch">${S.ui.list==='@hoy'?'Nada para hoy. Marca «Hoy» en cualquier tarea':'Nada asignado todavía'}</div>`}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Hechas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t,{virt:true})).join('')}</ul>`:''}`:''}</section>`}S.ui.list=null}
- if(S.ui.list&&S.data.taskcats[S.ui.list]&&!S.data.taskcats[S.ui.list].deleted){const l=S.data.taskcats[S.ui.list],pr=lp(l);const mine=all.filter(t=>t.cat===l.id);const pend=mine.filter(t=>!t.done).sort(byPerson),done=mine.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+ if(S.ui.list&&S.data.taskcats[S.ui.list]&&!S.data.taskcats[S.ui.list].deleted){const l=S.data.taskcats[S.ui.list],pr=lp(l);const mine=all.filter(t=>t.cat===l.id);const pend=mine.filter(t=>!t.done).sort(byOrder),done=mine.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const shop=isShop(l);if(!S.ui.sec||(S.ui.sec!=='all'&&!secName(S.ui.sec)))S.ui.sec='all';let shopBody='';
-  if(shop&&pend.length){const ids=new Set(secs().map(x=>x.id));const pk=t=>{const n=(t.who||[]).map(w=>(person(w)||{}).n).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es'));return n.length?n.join(' '):'~'};const ps=a=>a.sort(byPerson);
+  if(shop&&pend.length){const ids=new Set(secs().map(x=>x.id));const pk=t=>{const n=(t.who||[]).map(w=>(person(w)||{}).n).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es'));return n.length?n.join(' '):'~'};const ps=a=>a.sort((x,y)=>hoyFirst(x,y)||byOrder(x,y));
    const groups=S.ui.sec==='all'?[...secs().map(x=>[x.name,ps(pend.filter(t=>t.sec===x.id)),sp(x.id)]),['Sin sección',ps(pend.filter(t=>!ids.has(t.sec))),null]].filter(g=>g[1].length):[[null,ps(pend.filter(t=>t.sec===S.ui.sec))]];
    shopBody=groups.length&&groups.some(g=>g[1].length)?groups.map(([n,ts,pc])=>`${n?`<h2 class="sh">${pc?`<span class="stag" style="${cv(pc)}">${esc(n)}</span>`:esc(n)}<span style="color:var(--mut);font-size:13px">${ts.length}</span></h2>`:''}${ts.length?`<ul class="tl">${ts.map(t=>taskRow(t,{drag:ts.length>1})).join('')}</ul>`:''}`).join(''):`<div class="hatch">Nada pendiente en ${esc(secName(S.ui.sec))}</div>`}
   return`<section class="band" style="--b:${pr[0]};--bf:${pr[1]}">${S.view==='compras'?`<div class="top"><span class="grow"></span><span class="sync"></span><button class="ib" data-a="search" aria-label="Buscar">${ic('search')}</button></div>`:backRow('closeList')}<h1>${esc(l.name)}</h1><p class="sub">${pend.length} por hacer${done.length?` · ${done.length} hechas`:''}</p>
   <form class="add" data-form="add">${ic('plus')}<input id="addIn" placeholder="${shop&&S.ui.sec!=='all'&&secName(S.ui.sec)?'Añadir a '+esc(secName(S.ui.sec)):'Añadir tarea'}" autocomplete="off" enterkeyhint="done"></form>${addWhoHTML()}
   ${shop?`<div class="dest secs"><button type="button" class="${S.ui.sec==='all'?'on':''}" data-a="sec" data-v="all">Todas</button>${secs().map(x=>`<button type="button" class="${S.ui.sec===x.id?'on':''}" style="${cv(sp(x.id))}" data-a="sec" data-v="${esc(x.id)}"><span class="dd"></span>${esc(x.name)}<span class="c">${pend.filter(t=>t.sec===x.id).length||''}</span></button>`).join('')}<button type="button" data-a="addSec">${ic('plus')}</button><button type="button" data-a="editSecs" aria-label="Editar secciones">${ic('edit')}</button></div>`:''}</section>
-  <section class="pap">${shopBody||(pend.length?`<ul class="tl" id="tl">${pend.map(t=>taskRow(t,{drag:pend.length>1})).join('')}</ul>`:`<div class="hatch">${done.length?'Todo hecho':'Escribe arriba y pulsa Enter'}</div>`)}
+  <section class="pap">${shopBody||(pend.length?(()=>{const h=pend.filter(isHoy),r=pend.filter(t=>!isHoy(t));return hoyBlock(h)+(r.length?`${h.length?'<h2 class="sh">Resto</h2>':''}<ul class="tl" id="tl">${r.map(t=>taskRow(t,{drag:r.length>1})).join('')}</ul>`:'')})():`<div class="hatch">${done.length?'Todo hecho':'Escribe arriba y pulsa Enter'}</div>`)}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Completadas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t)).join('')}</ul>`:''}`:''}</section>`}
  S.ui.list=null;const ed=true;const pendAll=all.filter(t=>!t.done);
  return`<section class="band">${backRow('go" data-v="inicio',`<button class="btn sm or" data-a="go" data-v="inicio">Hecho</button>`)}<h1>Editar listas</h1><p class="sub">Renombra, ordena, borra o crea listas</p></section>
@@ -496,11 +501,11 @@ function onTaskField(el){const li=el.closest('.tr');const id=li.dataset.id,f=el.
 function flushTaskEdit(){const li=$('.tr .te')?.closest('.tr');if(!li)return;clearTimeout(tfT);const o=S.data.tasks[li.dataset.id];if(!o)return;const ti=li.querySelector('[data-tf=title]').value.trim()||o.title,de=li.querySelector('[data-tf=desc]').value;if(o.title!==ti||(o.desc||'')!==de)put('tasks',{...o,title:ti,desc:de},{silent:true})}
 /* arrastrar para ordenar */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h)return;e.preventDefault();
- const li=h.closest('.tr'),ul=li.parentElement,items=[...ul.children],idx=items.indexOf(li),hgt=li.offsetHeight,y0=e.clientY;let to=idx;
+ const li=h.closest('[data-id]'),ul=li.parentElement,items=[...ul.children].filter(x=>x.dataset.id),idx=items.indexOf(li),hgt=items.length>1?Math.abs(items[1].offsetTop-items[0].offsetTop)||li.offsetHeight:li.offsetHeight,y0=e.clientY,fld=ul.dataset.ofield||'order',kind=ul.dataset.dkind||'tasks';let to=idx;
  li.classList.add('drag');ul.classList.add('dragging');h.setPointerCapture(e.pointerId);
  const mv=ev=>{const dy=ev.clientY-y0;li.style.transform=`translateY(${dy}px)`;to=Math.max(0,Math.min(items.length-1,idx+Math.round(dy/hgt)));items.forEach((it,i)=>{if(it===li)return;let s=0;if(idx<to&&i>idx&&i<=to)s=-hgt;if(idx>to&&i>=to&&i<idx)s=hgt;it.style.transform=s?`translateY(${s}px)`:''})};
  const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);items.forEach(it=>it.style.transform='');li.classList.remove('drag');ul.classList.remove('dragging');
-  if(to!==idx){const ids=items.map(i=>i.dataset.id);ids.splice(to,0,ids.splice(idx,1)[0]);ids.forEach((id,k)=>{const t=S.data.tasks[id];if(t&&t.order!==k)put('tasks',{...t,order:k},{silent:true})});render()}};
+  if(to!==idx){const ids=items.map(i=>i.dataset.id);ids.splice(to,0,ids.splice(idx,1)[0]);if(kind==='secs'){const all=secs();saveApp({secs:ids.map(id=>all.find(x=>x.id===id)).filter(Boolean)});S.secDraw&&S.secDraw()}else ids.forEach((id,k)=>{const t=S.data.tasks[id];if(t&&t[fld]!==k)put('tasks',{...t,[fld]:k},{silent:true})});render()}};
  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
 
 /* =================== NOTAS =================== */
@@ -686,7 +691,7 @@ const A={
  fab:()=>{if(S.view==='notas'){newNote();return}if(S.view==='medidas'){A.newMeasure();return}
   const L0=S.ui.list;if((S.view==='listas'||S.view==='compras')&&L0){if(L0[0]==='@'){const vi=virtInfo(L0);newTaskSheet(L0==='@hoy'?{hoy:true}:{who:[vi.pid]});return}newTaskSheet({cat:L0,sec:S.ui.sec!=='all'?S.ui.sec:''});return}
   newTaskSheet()},
- addWho:el=>{const p=el.dataset.p;ADDWHO=ADDWHO.includes(p)?ADDWHO.filter(x=>x!==p):[...ADDWHO,p];$$('.addwho [data-p="'+p+'"]').forEach(b=>b.classList.toggle('on',ADDWHO.includes(p)));const i=$('#addIn')||$('main .cap input');i&&i.focus({preventScroll:true})},
+ addWho:el=>{const p=el.dataset.p;ADDWHO=ADDWHO.includes(p)?ADDWHO.filter(x=>x!==p):[...ADDWHO,p];$$('.addwho [data-p="'+p+'"]').forEach(b=>b.classList.toggle('on',ADDWHO.includes(p)))},
  ntCat:el=>{ntRead();S.nt.cat=el.dataset.v;drawNT()},ntSec:el=>{ntRead();S.nt.sec=S.nt.sec===el.dataset.v?'':el.dataset.v;drawNT()},
  ntHoy:el=>{S.nt.hoy=!S.nt.hoy;el.classList.toggle('on',S.nt.hoy)},
  ntWho:el=>{const w=new Set(S.nt.who);w.has(el.dataset.p)?w.delete(el.dataset.p):w.add(el.dataset.p);S.nt.who=[...w];el.classList.toggle('on',w.has(el.dataset.p))},
@@ -694,7 +699,7 @@ const A={
  ntSave:()=>ntSave(false),ntSaveMore:()=>ntSave(true),
  tNewSec:async el=>{const id=el.dataset.id;const nm=await askText('Nuevo lugar','');if(!nm)return;const x={id:gid(),name:nm};saveApp({secs:[...secs(),x]});patch('tasks',id,{sec:x.id})},
  mkCompras:()=>{const ls=lists();put('taskcats',{id:'list-compras',name:'Compras',order:ls.length,color:LCOL[5]})},
- dest:el=>{lsSet('nido_dest',el.dataset.v);$$('.dest button').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v));const i=el.closest('.sheet,main')?.querySelector('.cap input');i&&i.focus()},
+ dest:el=>{lsSet('nido_dest',el.dataset.v);$$('.dest button').forEach(b=>b.classList.toggle('on',b.dataset.v===el.dataset.v))},
  setup:()=>setup(),
  openList:el=>{if(isShop(S.data.taskcats[el.dataset.id])){S.ui.open=null;go('compras');return}S.ui.list=el.dataset.id;S.ui.open=null;S.ui.showDone=false;if(S.view!=='listas'){S.keepList=true;location.hash='listas'}else{render();scrollTo(0,0)}},
  closeList:()=>{flushTaskEdit();S.ui.list=null;S.ui.open=null;go('inicio')},
@@ -749,7 +754,11 @@ document.addEventListener('click',e=>{
  const tb=e.target.closest('#tb button,#pop button');
  if(tb){e.preventDefault();if(tb.dataset.a){A[tb.dataset.a](tb);return}if(tb.dataset.cmd)exec(tb.dataset.cmd);else if(tb.dataset.pop)showPop(tb.dataset.pop);else if(tb.dataset.font){exec('fontName',tb.dataset.font);$('#pop').hidden=true}else if(tb.dataset.size){setSize(+tb.dataset.size);$('#pop').hidden=true}else if(tb.dataset.col){exec('foreColor',tb.dataset.col);$('#pop').hidden=true}return}
  const el=e.target.closest('[data-a]');if(!el)return;const fn=A[el.dataset.a];if(fn){e.preventDefault();fn(el,e)}});
-document.addEventListener('mousedown',e=>{if(e.target.closest('#tb button,#pop button'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(e.target.closest('#tb button,#pop button,.tog button,.dest:not(.secs) button'))e.preventDefault()});
+/* iPhone: tocar Hoy/personas/listas mientras escribes no cierra el teclado (evita el salto) */
+let pillT=null;const PILL='.tog button,.dest:not(.secs) button';
+document.addEventListener('touchstart',e=>{const b=e.target.closest(PILL);pillT=b&&e.touches.length===1?{b,x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+document.addEventListener('touchend',e=>{const s=pillT;pillT=null;if(!s)return;const b=e.target.closest(PILL);if(b!==s.b)return;const t=e.changedTouches[0];if(Math.abs(t.clientX-s.x)>10||Math.abs(t.clientY-s.y)>10)return;const a=document.activeElement;if(!a||!a.matches('input,textarea,[contenteditable]'))return;const fn=A[b.dataset.a];if(!fn)return;e.preventDefault();fn(b,e)},{passive:false});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const k=f.dataset.form;
  if(k==='cap')capture(f);
  if(k==='nt')ntSave(false);
