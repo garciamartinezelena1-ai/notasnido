@@ -400,8 +400,9 @@ function render(){
  if(writing&&ed&&ed.dataset.id===S.ui.noteId){syncUI();return}
  if(S.noCloud){$('#main').innerHTML=`<section class="band">${topRow()}<h1>NIDO</h1></section><section class="pap"><div class="hatch" style="text-align:left"><b>No se puede conectar con tu espacio</b><p style="color:var(--mut);margin:6px 0 0">Revisa tu conexión y que config.js tenga los datos de Supabase.</p></div></section>`;syncUI();return}
  const html=(V[S.view]||V.inicio)(),key=S.view+'|'+(S.ui.list||''),a=document.activeElement;
- if(a&&S.lastKey===key&&a.matches('#addIn,.band .cap input')&&$('#main .pap')){const tmp=document.createElement('div');tmp.innerHTML=html;for(const sel of['.pap','.band .sub','.band .secs','.band .cmode','.band .dest:not(.secs)']){const n=tmp.querySelector(sel),o=$('#main '+sel);if(n&&o)o.replaceWith(n)}AFTER[S.view]&&AFTER[S.view]();syncUI();return}
- S.lastKey=key;const sy=scrollY;$('#main').innerHTML=html;if(sy&&scrollY!==sy)scrollTo(0,sy);
+ const HS='.dest,.lsel,.hscroll,.tog,.spec,.hoyp,.addwho',hx=S.lastKey===key?$$(HS,$('#main')).map(e=>e.scrollLeft):[];const keepH=()=>{if(hx.some(x=>x))$$(HS,$('#main')).forEach((e,i)=>{if(hx[i])e.scrollLeft=hx[i]})};
+ if(a&&S.lastKey===key&&a.matches('#addIn,.band .cap input')&&$('#main .pap')){const tmp=document.createElement('div');tmp.innerHTML=html;for(const sel of['.pap','.band .sub','.band .secs','.band .cmode','.band .dest:not(.secs)']){const n=tmp.querySelector(sel),o=$('#main '+sel);if(n&&o)o.replaceWith(n)}keepH();AFTER[S.view]&&AFTER[S.view]();syncUI();return}
+ const same=S.lastKey===key;S.lastKey=key;const sy=scrollY;$('#main').innerHTML=html;keepH();if(same&&sy&&scrollY!==sy)scrollTo(0,sy);
  AFTER[S.view]&&AFTER[S.view]();syncUI()}
 const V={},AFTER={};
 const comprasId=()=>(lists().find(isShop)||{}).id;
