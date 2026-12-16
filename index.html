@@ -407,7 +407,8 @@ function scheduleRender(fromSnap){if(fromSnap&&isEditing()){S.dirty=true;return}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty&&!isEditing()){S.dirty=false;scheduleRender()}},250));
 function syncUI(){let c='';if(S.noCloud||(Q.list.length&&S.offline))c='off';else if(Q.list.length||!S.ready)c='busy';$$('.sync').forEach(e=>{e.className='sync '+c;e.title=c==='off'?'Sin conexión: se guardará al volver':c==='busy'?'Guardando…':'Guardado en la nube'})}
 const NAV=[['inicio','Inicio','home'],['compras','Compras','cart'],['notas','Notas','note'],['medidas','Medidas','ruler'],['calc','Calculadora','calc']];
-function render(){
+function saveNav(){try{sessionStorage.setItem('nido_nav',JSON.stringify({v:S.view,l:S.ui.list||''}))}catch(e){}}
+function render(){saveNav();
  applyTheme();
  const writing=S.view==='notas'&&!!S.ui.noteId&&S.data.notes[S.ui.noteId]&&!S.data.notes[S.ui.noteId].deleted;
  document.body.classList.toggle('writing',!!writing);
@@ -544,6 +545,8 @@ V.listas=()=>{const ls=lists(),all=tasks();
   ${shop&&S.ui.cmode!=='proy'?`<div class="dest secs"><button type="button" class="${S.ui.sec==='all'?'on':''}" data-a="sec" data-v="all">Todas</button>${secs().map(x=>`<button type="button" class="${S.ui.sec===x.id?'on':''}" style="${cv(sp(x.id))}" data-a="sec" data-v="${esc(x.id)}"><span class="dd"></span>${esc(x.name)}<span class="c">${pend.filter(t=>t.sec===x.id).length||''}</span></button>`).join('')}<button type="button" data-a="addSec">${ic('plus')}</button><button type="button" data-a="editSecs" aria-label="Editar secciones">${ic('edit')}</button></div>`:''}</section>
   <section class="pap">${shopBody||(pend.length?(()=>{const h=pend.filter(isHoy),r=pend.filter(t=>!isHoy(t));return hoyBlock(h)+(r.length?`${h.length?'<h2 class="sh">Resto</h2>':''}<ul class="tl" id="tl">${r.map(t=>taskRow(t,{drag:r.length>1})).join('')}</ul>`:'')})():`<div class="hatch">${shop&&S.ui.shopHoy?'Ninguna compra para hoy. Marca «Hoy» en una compra':done.length?'Todo hecho':'Escribe arriba y pulsa Enter'}</div>`)}
   ${done.length?`<button class="donebtn ${S.ui.showDone?'on':''}" data-a="showDone">Completadas (${done.length}) ${ic('down')}</button>${S.ui.showDone?`<ul class="tl">${done.map(t=>taskRow(t)).join('')}</ul>`:''}`:''}</section>`}
+ if(S.ui.list&&!S.ready)return`<section class="band"><h1>&nbsp;</h1></section><section class="pap"></section>`;
+ if(S.ui.list&&!S.ui.editLists){S.ui.list=null;setTimeout(()=>go('inicio'));return''}
  S.ui.list=null;const ed=true;const pendAll=all.filter(t=>!t.done);
  return`<section class="band">${backRow('go" data-v="inicio',`<button class="btn sm or" data-a="go" data-v="inicio">Hecho</button>`)}<h1>Editar listas</h1><p class="sub">Renombra, ordena, borra o crea listas</p></section>
  <section class="pap">${ls.length&&!ed?specialCards(all)+'<h2 class="sh">Mis listas</h2>':''}${ls.length?(ed?ls.map(l=>`<div class="lrow"><span class="ini" style="${cv(lp(l))}">${ini(l.name)}</span><input data-ren="${esc(l.id)}" value="${esc(l.name)}" aria-label="Nombre de la lista"><button class="ib" data-a="mvList" data-id="${esc(l.id)}" data-d="-1" aria-label="Subir">${ic('up')}</button><button class="ib" data-a="delList" data-id="${esc(l.id)}" aria-label="Eliminar">${ic('trash')}</button></div>`).join(''):wallet(ls,pendAll)):`<div class="hatch">Todavía no hay listas</div>`}
@@ -936,7 +939,10 @@ addEventListener('pagehide',flSaveNotes);document.addEventListener('visibilitych
 function checkReady(){if(!S.ready&&COLS.every(c=>S.loaded[c])&&S.loaded._app){S.ready=true;clearTimeout(S.slowT);migrate();flLoad();scheduleRender(true);if(window.NIDO_SHARE){loadShared(true);NIDO_SHARE.onIncoming(()=>loadShared(false))}}}
 function subscribe(c){colRef(c).onSnapshot(snap=>{const m={};for(const d of snap.docs)m[d.id]={...d.data(),id:d.id};for(const op of Q.list)if(op.c===c){if(S.data[c][op.id])m[op.id]=S.data[c][op.id];else delete m[op.id]}S.data[c]=m;if(!snap.metadata.fromCache){S.loaded[c]=true;checkReady()}scheduleRender(true)},err=>{S.loaded[c]=true;checkReady();if(err&&err.code!=='revoked')toast('Problema de sincronización. Recarga NIDO.')})}
 (async()=>{
- S.view=['inicio','listas','notas','medidas','ajustes','calc','compras','freelance'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';applyTheme();
+ try{history.scrollRestoration='manual'}catch(e){}scrollTo(0,0);
+ S.view=['inicio','listas','notas','medidas','ajustes','calc','compras','freelance'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';
+ if(S.view==='listas'){let nv={};try{nv=JSON.parse(sessionStorage.getItem('nido_nav')||'{}')}catch(e){}if(nv.v==='listas'&&nv.l)S.ui.list=nv.l;else{S.view='inicio';history.replaceState(null,'','#inicio')}}
+ applyTheme();
  const C=window.claude;if(!C||!C.use){S.noCloud=true;render();return}
  render();
  const _w=C.use('db');await Promise.resolve(_w).catch(()=>null);
